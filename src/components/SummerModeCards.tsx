@@ -118,7 +118,7 @@ export default function SummerModeCards({
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', marginBottom: '1.75rem', flex: 1 }}>
                 {[
-                  { texto: 'Clubs + musculação livre do CT', forte: false },
+                  { texto: 'Club + musculação livre do CT', forte: false },
                   { texto: `Válido até ${dataBR(p.validade_fixa)}`, forte: false },
                   bonus > 0 ? { texto: `Completou os ${creditos} até 31/12? Ganha +${bonus}.`, forte: true } : null,
                 ].filter(Boolean).map((b: any, i) => (

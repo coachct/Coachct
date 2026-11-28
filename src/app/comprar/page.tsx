@@ -505,10 +505,10 @@ export default function ComprarPage() {
 
                         <div style={{ fontSize: 13, color: '#fff', flex: 1, marginBottom: '1.25rem', lineHeight: 1.6 }}>
                           {ehCoach
-                            ? `Produto exclusivo da unidade CT, para acompanhamento 1x1 dos nossos Coaches. Não válido para unidades Clubs.`
+                            ? `Produto exclusivo da unidade CT, para acompanhamento 1x1 dos nossos Coaches. Não válido para unidade Club.`
                             : ehPacote
-                            ? `${creditos} créditos válidos por ${p.dias_validade} dias. Just CT (musculação livre) + JustClubs.`
-                            : `Crédito avulso válido ${p.dias_validade} dias. Just CT (musculação livre) + JustClubs.`
+                            ? `${creditos} créditos válidos por ${p.dias_validade} dias. Just CT (musculação livre) + JustClub.`
+                            : `Crédito avulso válido ${p.dias_validade} dias. Just CT (musculação livre) + JustClub.`
                           }
                         </div>
 

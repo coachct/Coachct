@@ -417,7 +417,7 @@ function CheckoutContent() {
 
   function descricaoProduto(p: any, qtd: number): string {
     if (ehCoachAvulso(p)) {
-      return 'Produto exclusivo da unidade CT, para acompanhamento 1x1 dos nossos Coaches. Não válido para unidades Clubs.'
+      return 'Produto exclusivo da unidade CT, para acompanhamento 1x1 dos nossos Coaches. Não válido para unidade Club.'
     }
     switch (p.subtipo) {
       case 'acesso':

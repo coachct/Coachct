@@ -70,7 +70,7 @@ export const bfDestaque = (p: any) => {
 }
 
 export const bfApoio = (p: any, valorFmt: string) =>
-  `Pague ${valorFmt} e treine ${Number(p.creditos_por_venda)} vezes · válido por ${p.dias_validade} dias. Just CT (musculação livre) + JustClubs.`
+  `Pague ${valorFmt} e treine ${Number(p.creditos_por_venda)} vezes · válido por ${p.dias_validade} dias. Just CT (musculação livre) + JustClub.`
 
 export const bfResumoCheckout = (p: any) => {
   const n = treinosPagos(p)
