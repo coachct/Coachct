@@ -82,7 +82,7 @@ function creditoLabel(key?: string | null): { label: string; icon: string } {
   const k = key || ''
   const lower = k.toLowerCase()
   if (!k) return { label: '', icon: '' }
-  if (lower === 'avulso_importado') return { label: 'Crédito Avulso · todos os Clubs', icon: '🎟️' }
+  if (lower === 'avulso_importado') return { label: 'Crédito Avulso · Club e CT', icon: '🎟️' }
   let tipo = '', icon = '🏋️', slug = ''
   if (lower.startsWith('coach_ct_pro'))      { tipo = 'Coach CT Pro'; icon = '🏆'; slug = k.substring('coach_ct_pro_'.length) }
   else if (lower.startsWith('wellhub'))      { tipo = 'Wellhub';   icon = '💜'; slug = k.split('_').slice(1).join('_') }

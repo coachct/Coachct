@@ -99,7 +99,7 @@ Ao ativar seu plano e confirmar o aceite abaixo, você declara ter lido, compree
 
 function parsePlanoKey(key: string): { label: string; icon: string } {
   const lower = (key||'').toLowerCase()
-  if (lower === 'avulso_importado') return { label: 'Crédito Avulso · todos os Clubs', icon: '🎟️' }
+  if (lower === 'avulso_importado') return { label: 'Crédito Avulso · Club e CT', icon: '🎟️' }
   if (lower === 'avulso') return { label: 'Crédito Avulso · todas as unidades', icon: '🎟️' }
   let tipo = '', icon = '🏋️', slugUnidade = ''
   if (lower.startsWith('coach_ct_pro'))      { tipo = 'Coach CT Pro'; icon = '🏆'; slugUnidade = key.substring('coach_ct_pro_'.length) }
