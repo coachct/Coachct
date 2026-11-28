@@ -102,6 +102,9 @@ async function processar(igsid: string, texto: string): Promise<void> {
     const historico = await carregarHistoricoInstagram(supabase, igsid)
     const resposta = await responderInstagram({ supabase, mensagem: texto, historico })
 
+    // Silêncio DELIBERADO (resposta vazia): ex.: insistência sobre o fechamento de Pinheiros.
+    if (!resposta.trim()) return
+
     await salvarMensagemInstagram(supabase, { igsid, role: 'assistant', conteudo: resposta })
     await enviarTextoInstagram(igsid, resposta)
   } catch (e: any) {

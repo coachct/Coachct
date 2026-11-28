@@ -32,7 +32,7 @@ import {
 import { cancelarAgendamentoCt, horariosDisponiveisCt, agendarCt, entrarFilaCt, sairFila, aulasClubDisponiveis, reservarClub, cancelarReservaClub, entrarFilaClub, posicoesLivresClub, recuperarAcessoCliente, atualizarCpfCliente, verificarCartaoParceiro, type ResultadoAcao } from './acoes'
 import { agoraEmSaoPaulo } from './consultas'
 import { avisoBlackNovemberBot } from '@/lib/blackFriday'
-import { avisoPinheirosEncerradaBot } from '@/lib/pinheiros'
+import { avisoPinheirosEncerradaBot, semPinheirosAtiva, respostaPinheirosEncerrada } from '@/lib/pinheiros'
 
 interface ContextoGeral {
   enderecos: UnidadeInfo[]
@@ -334,7 +334,7 @@ export function semValidacaoRetroativa(texto: string): string {
 
 /** Passada determinística final aplicada a TODA resposta enviada ao cliente. */
 function finalizarTexto(texto: string, contextoCancel = false): string {
-  return semLamentacao(semRevelarIgnorancia(garantirLinkPlanos(semCanalExterno(semTelefoneInventado(limparMecanicaCancel(semValidacaoRetroativa(semRestricaoGoldClub(semPrazoRelogioCancel(semAdmitirCulpaCancel(semJanelaInventada(texto))))), contextoCancel))))))
+  return semPinheirosAtiva(semLamentacao(semRevelarIgnorancia(garantirLinkPlanos(semCanalExterno(semTelefoneInventado(limparMecanicaCancel(semValidacaoRetroativa(semRestricaoGoldClub(semPrazoRelogioCancel(semAdmitirCulpaCancel(semJanelaInventada(texto))))), contextoCancel)))))))
 }
 
 // TRAVA DETERMINÍSTICA: NUNCA falar de multa NEM de cartão (garantia) se o cliente não
@@ -1611,6 +1611,11 @@ export async function responderInfo(params: {
     ]
     return { texto: variacoesGratis[Math.floor(Math.random() * variacoesGratis.length)] }
   }
+  // FECHAMENTO DE PINHEIROS (28/11): curto-circuito determinístico. Responde a info padrão na
+  // 1ª pergunta e fica em silêncio ('') na insistência — nunca promete equipe nem dá motivo.
+  const pinResp = respostaPinheirosEncerrada(mensagem, historico)
+  if (pinResp !== null) return { texto: pinResp }
+
   const client = new Anthropic()
   const hoje = calcularHoje()
 

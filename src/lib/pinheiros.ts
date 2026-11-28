@@ -19,3 +19,45 @@ Desde 28/11/2026 a JustClub Pinheiros não está mais ativa. As unidades em func
 Se perguntarem sobre Pinheiros ou a grade de lá, responda que a unidade de Pinheiros não se encontra mais ativa e que temos o CT e a Vila Olímpia para atendê-los. Se a pessoa quiser os horários das aulas, mande a grade da Vila Olímpia: https://www.justclubct.com.br/aulas?unidade=05eeab3e-5eae-4140-bc3a-1c1d56ac95be
 TOM: informe de forma DIRETA e CURTA — é só o fato + a Vila Olímpia, e ENCERRA. NÃO lamente ("que pena", "poxa", "sentimos muito", "infelizmente"), NÃO concorde com reclamação nem valide frustração ("você tem razão", "entendo o seu lado", "é chato mesmo"), NÃO peça desculpas e NÃO se estenda explicando motivos do encerramento. Informar e ponto.`
 }
+
+// TRAVA DETERMINÍSTICA (piso de 100%): depois do encerramento, o modelo às vezes IGNORA
+// a regra acima e afirma que Pinheiros "segue funcionando normalmente" (o prompt ainda lista
+// Pinheiros como unidade em vários lugares). Isso é desinformação grave. Então, passado o
+// encerramento, se a resposta MENCIONA Pinheiros SEM dizer que fechou, troca pela copy certa.
+// Antes do encerramento não mexe em nada. Idempotente: a própria COPY casa com RE_FECHADA.
+const COPY_PINHEIROS_ENCERRADA =
+  'A unidade de Pinheiros não está mais ativa. Seguimos com o Just CT (Itaim Bibi) e o JustClub Vila Olímpia 😊 Pra ver os horários das aulas, a grade da Vila Olímpia está aqui 👉 https://www.justclubct.com.br/aulas?unidade=05eeab3e-5eae-4140-bc3a-1c1d56ac95be'
+const RE_PINHEIROS = /pinheiros/i
+// A resposta já trata Pinheiros como FECHADA? (aí deixa passar)
+const RE_PINHEIROS_FECHADA = /n[ãa]o\s+(est[áa]|se\s+encontra|opera|funciona|existe|tem|atende|roda)\s+mais|n[ãa]o\s+est[áa]\s+mais\s+ativ|deixou\s+de\s+(operar|funcionar|existir)|encerr|fechou|fechad|inativ|desativ|n[ãa]o\s+temos\s+mais|n[ãa]o\s+opera\b|saiu\s+de\s+opera/i
+export function semPinheirosAtiva(texto: string): string {
+  if (pinheirosNoSite()) return texto
+  const t = String(texto || '')
+  if (!RE_PINHEIROS.test(t)) return t
+  if (RE_PINHEIROS_FECHADA.test(t)) return t
+  return COPY_PINHEIROS_ENCERRADA
+}
+
+// CURTO-CIRCUITO (pré-modelo) do assunto FECHAMENTO DE PINHEIROS. Decisão do Ricardo (28/11):
+// a informação é só "a unidade não funciona mais, temos a Vila Olímpia" — NUNCA prometer que a
+// equipe responde, NUNCA dar motivo/data. E se a pessoa INSISTIR depois de já ter recebido a
+// informação (por que fechou, quando, não avisaram, reclamação), NÃO responder mais (silêncio).
+// Retorna: a COPY (1ª pergunta sobre Pinheiros) | '' (insistência → silêncio) | null (não é o assunto).
+const RE_INSISTE_PINHEIROS = /o que aconteceu|que aconteceu|o que houve|quando\b|por\s*qu[êe]|porqu[êe]|\bpq\b|avisar|avisaram|absurd|como assim|s[ée]rio\b|inacredit|rid[íi]cul|revolt|vai voltar|voltar[áa]|reabr|cad[êe]|pq que|nao avisaram/i
+export function respostaPinheirosEncerrada(
+  mensagem: string,
+  historico: { role: string; content: string }[] = [],
+): string | null {
+  if (pinheirosNoSite()) return null
+  const m = String(mensagem || '')
+  const mencionaPinheiros = RE_PINHEIROS.test(m)
+  // Já demos a informação do encerramento NESTA conversa?
+  const jaRespondido = (historico || []).some(
+    (h) => h.role === 'assistant' && RE_PINHEIROS.test(h.content) && RE_PINHEIROS_FECHADA.test(h.content),
+  )
+  // Insistência depois de já informado → silêncio (não responde mais).
+  if (jaRespondido && (mencionaPinheiros || RE_INSISTE_PINHEIROS.test(m))) return ''
+  // Primeira pergunta que cita Pinheiros → informação padrão, direta.
+  if (mencionaPinheiros) return COPY_PINHEIROS_ENCERRADA
+  return null
+}

@@ -16,7 +16,7 @@ import {
   type UnidadeInfo,
 } from '@/lib/whatsapp/conhecimento'
 import { avisoBlackNovemberBot } from '@/lib/blackFriday'
-import { avisoPinheirosEncerradaBot } from '@/lib/pinheiros'
+import { avisoPinheirosEncerradaBot, semPinheirosAtiva, respostaPinheirosEncerrada } from '@/lib/pinheiros'
 import { hojeSP } from '@/lib/tempo'
 // Mesmas travas determinísticas do WhatsApp (piso de 100%): o Instagram era um cérebro
 // separado SEM nenhuma trava, então lamento/concordância/promessa vazavam. Aplicadas na saída.
@@ -162,6 +162,12 @@ export async function responderInstagram(params: {
   historico?: TurnoConversa[]
 }): Promise<string> {
   const { supabase, mensagem, historico = [] } = params
+
+  // FECHAMENTO DE PINHEIROS (28/11): info padrão na 1ª pergunta e silêncio ('') na insistência —
+  // nunca promete equipe nem dá motivo. Igual ao WhatsApp.
+  const pinResp = respostaPinheirosEncerrada(mensagem, historico)
+  if (pinResp !== null) return pinResp
+
   const client = new Anthropic() // lê ANTHROPIC_API_KEY do ambiente
 
   const base = calcularDatas()
@@ -232,7 +238,7 @@ export async function responderInstagram(params: {
     // Passada final determinística (mesmo piso do WhatsApp): corta lamento, concordância/
     // participação no drama e promessa da equipe ("vou garantir que chegue", "faz total
     // sentido", "merece atenção"...) antes de enviar.
-    const limpo = semLamentacao(semCanalExterno(semValidacaoRetroativa(semRestricaoGoldClub(semPrazoRelogioCancel(semAdmitirCulpaCancel(semJanelaInventada(texto))))))).trim()
+    const limpo = semPinheirosAtiva(semLamentacao(semCanalExterno(semValidacaoRetroativa(semRestricaoGoldClub(semPrazoRelogioCancel(semAdmitirCulpaCancel(semJanelaInventada(texto)))))))).trim()
     return limpo || `Pode mandar de novo? 😊 Se preferir um atendimento completo, chama no WhatsApp 👉 ${WHATSAPP_LINK}`
   }
 

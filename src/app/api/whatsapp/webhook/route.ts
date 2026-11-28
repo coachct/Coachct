@@ -328,6 +328,9 @@ async function processar(de: string, texto: string, wamid: string, botaoId: stri
     // e assume o que precisar. (pedeHumano acima já sinaliza quem pediu atendente.)
     const resposta = await responderInfo({ supabase, cliente, mensagem: texto, historico })
     let saida = resposta.texto
+    // Silêncio DELIBERADO (resposta vazia): ex.: insistência sobre o fechamento de Pinheiros —
+    // já informamos, não respondemos mais. Não envia nem salva nada.
+    if (!saida.trim()) return
     // Pediu atendente: garante o aviso de que a equipe TAMBÉM responde — sem deixar de
     // ajudar na dúvida (o bot já respondeu a pergunta acima). Só acrescenta se ele ainda
     // não citou a equipe, pra não ficar repetitivo.
