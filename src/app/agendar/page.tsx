@@ -176,7 +176,9 @@ function CardUnidade({ unidade, onClick }: { unidade: any; onClick: () => void }
           {unidade.nome}
         </div>
         <div style={{ fontSize: 13, color: '#555', marginTop: 2 }}>
-          {isClub ? 'Aulas coletivas · Lift · Running + Funcional' : 'Personal training · Treino individual com coach'}
+          {isClub
+            ? `Aulas coletivas · Lift · Running + Funcional${unidade.nome === 'JustClub Vila Olímpia' ? ' · Running & Hybrid' : ''}`
+            : 'Personal training · Treino individual com coach'}
         </div>
         {ENDERECOS_UNIDADES[unidade.nome] && (
           <div style={{ display: 'flex', gap: 6, alignItems: 'flex-start', marginTop: 8, fontSize: 12, color: '#666', lineHeight: 1.4 }}>
