@@ -8,7 +8,6 @@ import AvisoUnidade from '@/components/AvisoUnidade'
 import SummerBanner from '@/components/SummerBanner'
 import BlackNovemberBanner from '@/components/BlackNovemberBanner'
 import { pinheirosNoSite } from '@/lib/pinheiros'
-import { hojeSP } from '@/lib/tempo'
 
 const ACCENT = '#ff2d9b'
 
@@ -121,14 +120,8 @@ export default function LandingPage() {
         .hero-frase-smiley { color: ${ACCENT}; }
 
         /* Running & Hybrid: botão "Saiba mais" sobre a imagem */
-        .hybrid-saiba { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); z-index: 1; background: #d4f53c; color: #0b0b0b; font-weight: 700; font-size: 16px; padding: .85rem 2rem; border-radius: 999px; white-space: nowrap; transition: opacity .2s; box-shadow: 0 8px 30px #0009; }
+        .hybrid-saiba { display: table; margin: 1rem auto 0; background: #d4f53c; color: #0b0b0b; font-weight: 700; font-size: 16px; padding: .85rem 2rem; border-radius: 999px; white-space: nowrap; transition: opacity .2s; }
         .hybrid-breve-link:hover .hybrid-saiba { opacity: .85; }
-        .hybrid-breve-link { container-type: inline-size; }
-        .hybrid-selo { position: absolute; left: 16%; right: 16%; top: 26.6%; height: 11.2%; background: #0a0a0e; display: flex; align-items: center; justify-content: center; gap: 1.2cqw; pointer-events: none;
-          -webkit-mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent), linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent); -webkit-mask-composite: source-in;
-          mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent), linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent); mask-composite: intersect; }
-        .hybrid-selo i { display: block; width: 9cqw; height: .28cqw; background: #d4f53c; }
-        .hybrid-selo b { border: .3cqw solid #d4f53c; padding: .7cqw 1.8cqw; color: #d4f53c; font: italic 900 2.5cqw/1 'Arial Black', 'Segoe UI Black', Arial, sans-serif; letter-spacing: .3cqw; white-space: nowrap; }
 
         /* Popup go-live */
         .popup-overlay { position: fixed; inset: 0; background: #000000d9; backdrop-filter: blur(6px); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 1rem; animation: fadeInUp .25s ease-out both; }
@@ -150,7 +143,7 @@ export default function LandingPage() {
           .unidades-grid-r { grid-template-columns: 1fr !important; }
           .hero-frase-wrap { padding: 4rem 1.25rem 0.25rem !important; }
           .hybrid-breve-wrap { padding: 1.25rem 1.25rem 0.5rem !important; }
-          .hybrid-saiba { font-size: 14px; padding: .65rem 1.4rem; bottom: 5%; }
+          .hybrid-saiba { font-size: 14px; padding: .65rem 1.4rem; margin-top: .75rem; }
         }
       `}</style>
 
@@ -172,16 +165,15 @@ export default function LandingPage() {
         {/* Running & Hybrid — em breve: imagem com "Saiba mais" levando à página explicativa */}
         <div style={{ maxWidth: 1100, margin: '0 auto', padding: '2rem 2.5rem 1rem' }} className="hybrid-breve-wrap">
           <a href="/running-hybrid" style={{ position: 'relative', display: 'block' }} className="hybrid-breve-link">
-          <span className="hybrid-saiba">Saiba mais →</span>
-          {/* Selo por cima do "EM BREVE" que está desenhado na imagem (27/11, pedido do Ricardo) */}
-          <span className="hybrid-selo" aria-hidden="true"><i /><b>{hojeSP() <= '2026-11-29' ? 'INAUGURAÇÃO ESTE DOMINGO' : 'SAIBA MAIS'}</b><i /></span>
           <img
-            src="/running-hybrid-em-breve-v2.webp"
-            alt="Running & Hybrid — inauguração"
+            src="/running-hybrid-agora-na-just.webp"
+            alt="Running & Hybrid — agora na Just"
             width={1448}
             height={1086}
             style={{ display: 'block', width: '100%', height: 'auto', borderRadius: 18, border: '1px solid #222' }}
           />
+          {/* Arte nova (29/11) tem o texto embaixo: o botão vai logo abaixo da imagem */}
+          <span className="hybrid-saiba">Saiba mais →</span>
           </a>
         </div>
 
