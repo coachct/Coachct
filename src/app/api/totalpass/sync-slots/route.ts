@@ -160,13 +160,22 @@ function janelaFechada() {
 // da aula a API devolve 400 "dates align with slotDate and startTime" — testado.
 const JANELA_ABERTA = { minTimeToBook: null, maxTimeToBook: null }
 
+// PUT com o professor junto. Se a API recusar o PUT COM `responsible` (4xx), repete
+// SEM ele — a atualização do nome nunca pode travar a sincronização de capacidade.
+async function putComProfessor(apiKey: string, uuid: string, corpo: any, responsible: string) {
+  const r = await atualizarOcorrencia(apiKey, uuid, { ...corpo, responsible })
+  if (r.ok || r.status < 400 || r.status >= 500) return r
+  console.warn('[totalpass/sync] PUT com responsible recusado, repetindo sem:', uuid, r.status)
+  return atualizarOcorrencia(apiKey, uuid, corpo)
+}
+
 async function processarItem(
   supabase: SupabaseClient, ocId: string, enfileiradoEm: string, tentativas: number
 ): Promise<Resultado> {
   // Estado da unidade a partir da ocorrência.
   const { data: info } = await supabase
     .from('club_ocorrencias')
-    .select('id, status, data, club_aulas(horario, unidade_id, unidades(totalpass_estado))')
+    .select('id, status, data, coach_escalado:coaches!coach_id(nome), club_aulas(horario, unidade_id, coaches(nome), unidades(totalpass_estado))')
     .eq('id', ocId)
     .maybeSingle()
 
@@ -185,6 +194,15 @@ async function processarItem(
   }
 
   const estado = (info as any)?.club_aulas?.unidades?.totalpass_estado
+
+  // PROFESSOR: mesma regra do publish (escalado na ocorrência → grade → 'Just Club').
+  // O publish só grava o nome na CRIAÇÃO; sem isto, trocar o coach depois deixava o
+  // nome antigo no app da TotalPass (incidente 28/11: Andreia seguia aparecendo).
+  // Vai junto em todo PUT — idempotente como o slots.
+  const responsible: string =
+    (info as any)?.coach_escalado?.nome?.trim() ||
+    (info as any)?.club_aulas?.coaches?.nome?.trim() ||
+    'Just Club'
 
   // Precisa do mapa pra saber qual ocorrência TotalPass atualizar E em qual place.
   const { data: map } = await supabase
@@ -242,7 +260,7 @@ async function processarItem(
   if (nums.total_capacity > 0) {
     const corpo: any = { slots: nums.total_capacity }
     if (fechada) corpo.bookingWindow = JANELA_ABERTA
-    resp = await atualizarOcorrencia(apiKey, uuid, corpo)
+    resp = await putComProfessor(apiKey, uuid, corpo, responsible)
     if (resp.ok && fechada) {
       await supabase.from('totalpass_slot_map').update({ fechada_em: null }).eq('ocorrencia_id', ocId)
     }
@@ -254,10 +272,10 @@ async function processarItem(
     // reservado: aí o app deles mostra a aula ESGOTADA em vez de anunciar vagas que
     // não existem. Nunca abaixo de 1 (a API recusa zero) — no caso extremo de a aula
     // ter lotado só com gente nossa, sobra 1 vaga aparente, e é a janela que segura.
-    resp = await atualizarOcorrencia(apiKey, uuid, {
+    resp = await putComProfessor(apiKey, uuid, {
       slots: Math.max(1, nums.total_booked ?? 0),
       bookingWindow: janelaFechada(),
-    })
+    }, responsible)
     if (resp.ok) {
       await supabase.from('totalpass_slot_map')
         .update({ fechada_em: new Date().toISOString() }).eq('ocorrencia_id', ocId)
