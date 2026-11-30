@@ -943,7 +943,7 @@ const TOOLS: Anthropic.Tool[] = [
   },
   {
     name: 'proximas_reservas_club',
-    description: 'Próximas reservas de aulas coletivas do JustClub (lift, lift for girls, running funcional). Cada reserva traz "cancelamento" (a regra da janela), "horas_ate" e "tem_fila" (se há alguém na fila de espera dessa aula agora — no caso "entre 3h e 12h", tem_fila=true significa que dá pra cancelar; false = não dá).',
+    description: 'Próximas reservas de aulas coletivas do JustClub (Lift, Lift for Girls, Running + Funcional, Running & Hybrid). Cada reserva traz o campo "aula" com o NOME PRONTO da modalidade (ex.: "Running & Hybrid") — COPIE esse nome ao falar com o cliente, NUNCA deduza o nome pelo campo "tipo" (treino_hibrido É Running & Hybrid, não Running + Funcional). Traz também "cancelamento" (a regra da janela), "horas_ate" e "tem_fila" (se há alguém na fila de espera dessa aula agora — no caso "entre 3h e 12h", tem_fila=true significa que dá pra cancelar; false = não dá).',
     input_schema: { type: 'object', properties: {}, required: [] },
   },
   {
@@ -974,7 +974,7 @@ const TOOLS: Anthropic.Tool[] = [
   },
   {
     name: 'aulas_club_disponiveis',
-    description: 'Lista as aulas coletivas do JustClub (lift, lift_for_girls, running_funcional, treino_hibrido) de um dia, com vagas livres. Passe a unidade (ex.: "Vila Olímpia" ou "Pinheiros") e a data AAAA-MM-DD.',
+    description: 'Lista as aulas coletivas do JustClub de um dia, com vagas livres. Cada aula traz o campo "aula" com o NOME PRONTO da modalidade (Lift, Lift for Girls, Running + Funcional, Running & Hybrid) — COPIE esse nome, NUNCA deduza pelo campo "tipo" (treino_hibrido É Running & Hybrid). Passe a unidade (ex.: "Vila Olímpia" ou "Pinheiros") e a data AAAA-MM-DD.',
     input_schema: {
       type: 'object',
       properties: {

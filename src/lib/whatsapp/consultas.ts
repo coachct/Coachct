@@ -317,6 +317,16 @@ export async function proximosAgendamentos(
  * Próximas reservas de aula coletiva (status 'reservado', data futura).
  * A data fica na ocorrência (join), então filtramos/ordenamos em memória.
  */
+// Nome amigável da aula do Club a partir do tipo cru do banco. O agente NUNCA deve
+// adivinhar o nome pelo tipo (já traduziu treino_hibrido como "Running + Funcional",
+// caso real 30/11) — a ferramenta entrega o nome pronto no campo `aula`, ele só copia.
+export function nomeAulaReservaClub(tipo?: string | null): string {
+  if (tipo === 'running_funcional') return 'Running + Funcional'
+  if (tipo === 'lift_for_girls') return 'Lift for Girls'
+  if (tipo === 'treino_hibrido') return 'Running & Hybrid'
+  return 'Lift'
+}
+
 export async function proximasReservasClub(
   supabase: SupabaseClient,
   clienteId: string,
@@ -356,6 +366,7 @@ export async function proximasReservasClub(
     const rot = rotuloDataPt(r.club_ocorrencias?.data, hoje)
     return {
       ...r,
+      aula: nomeAulaReservaClub(r.club_ocorrencias?.club_aulas?.tipo), // nome pronto — o agente COPIA, não traduz do tipo
       dia_semana: rot.dia_semana,
       data_rotulo: rot.data_rotulo, // ex.: "terça-feira, 28/07" — o agente COPIA isso
       quando: rot.quando,           // "hoje" | "amanhã" | null (a partir do registro)
@@ -407,7 +418,7 @@ export async function historicoTreinos(
     .filter((r: any) => r.club_ocorrencias?.data)
     .map((r: any) => ({
       id: r.id,
-      treino: `JustClub (${r.club_ocorrencias?.club_aulas?.tipo ?? 'aula'})`,
+      treino: `JustClub — ${nomeAulaReservaClub(r.club_ocorrencias?.club_aulas?.tipo)}`,
       data: r.club_ocorrencias?.data,
       horario: String(r.club_ocorrencias?.club_aulas?.horario ?? '').slice(0, 5),
       status: r.status,

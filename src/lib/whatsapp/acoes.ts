@@ -223,9 +223,14 @@ export async function aulasClubDisponiveis(
     .map((o) => {
       const cap = o.club_aulas?.capacidade ?? 0
       const reservadas = cont[o.id] || 0
+      const tipo = o.club_aulas?.tipo ?? null
+      // Nome PRONTO da modalidade — o agente COPIA isso, nunca deduz pelo "tipo"
+      // (treino_hibrido É Running & Hybrid, não Running + Funcional).
+      const aula = tipo === 'running_funcional' ? 'Running + Funcional' : tipo === 'lift_for_girls' ? 'Lift for Girls' : tipo === 'treino_hibrido' ? 'Running & Hybrid' : 'Lift'
       return {
         ocorrencia_id: o.id,
-        tipo: o.club_aulas?.tipo ?? null,
+        tipo,
+        aula,
         horario: String(o.club_aulas?.horario ?? '').slice(0, 5),
         capacidade: cap,
         livres: Math.max(0, cap - reservadas),
