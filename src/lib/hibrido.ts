@@ -17,9 +17,10 @@ export const FAIXAS: { n: number; alunos: string; curto: string }[] = [
   { n: 3, alunos: '33 a 40 alunos · 20 duplas', curto: '33 a 40' },
 ]
 
-// Nas primeiras aulas, usar sempre a Faixa 3 (a que mais caracteriza o formato do treino).
-// A TV sugere esta faixa e o calendário cobra treino nela. Para voltar a seguir as reservas: null.
-export const FAIXA_PADRAO: number | null = 3
+// Faixa fixa para todas as aulas (ex.: 3 nas primeiras aulas). null = segue as reservas de cada aula:
+// a TV sugere a faixa pelo número de reservas e o calendário cobra treino nas faixas prováveis.
+// Desde 30/11 (Ricardo): segue as reservas.
+export const FAIXA_PADRAO = null as number | null
 
 /** Faixa cujo treino vale para a faixa pedida: a Faixa 3 usa o da Faixa 2 quando não tem o próprio. */
 export function faixaComTreino(faixa: number, programadas: Set<number> | number[]): number | null {
