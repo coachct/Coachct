@@ -1181,7 +1181,7 @@ export default function RecepcaoAgendaPage() {
                     {conferindoAcesso ? 'Conferindo...' : 'Já lancei — conferir de novo'}
                   </button>
                   {perfil?.role === 'admin' && (
-                    <button onClick={() => confirmarStatus(true)} disabled={salvandoStatus} className="mt-2 ml-4 text-xs font-medium text-gray-500 hover:underline">
+                    <button onClick={() => confirmarStatus(true)} disabled={salvandoStatus} className="mt-3 w-full btn text-sm font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50">
                       Marcar mesmo assim (admin)
                     </button>
                   )}
