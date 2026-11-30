@@ -33,7 +33,8 @@ function textoChao(e: EstacaoRow, p: number) {
   // Nome mais longo primeiro ("SkiErg" antes de "Ski"); só tira o nome se vier seguido de ":" ou do fim/ponto
   const nomes = [nomeNaSala(e, p), nomeEstacao(e), labelEstacao(e.estacao), 'SkiErg', 'Grama']
     .sort((a, b) => b.length - a.length).map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-  const inicio = new RegExp(`^\\s*(${codChao(p)}\\s*)?((${nomes.join('|')})\\b\\s*)?[:·–-]?\\s*`, 'i')
+  // "Sled push: …" fica inteiro (o nome faz parte do exercício); "E1 Grama: …", "SkiErg" e "Remo:" saem
+  const inicio = new RegExp(`^\\s*(${codChao(p)}\\s*)?((${nomes.join('|')})\\b(?=\\s*(?:[:·–-]|$))\\s*)?[:·–-]?\\s*`, 'i')
   const instr = e.instrucao.replace(inicio, '').trim()
   const carga = [e.carga_f, e.carga_m].some(Boolean) ? `F ${e.carga_f || '—'} / M ${e.carga_m || '—'}` : ''
   return [instr, e.meta, carga].filter(Boolean).join(' · ')
