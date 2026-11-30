@@ -582,12 +582,29 @@ export default function MinhaContaPage() {
     if (!contratoAceito || !modalAtivar || ativando) return
     setAtivando(true); setErroAtivar('')
     try {
-      const { data: novoCp, error } = await supabase.from('cliente_planos').insert({
-        cliente_id: cliente.id, plano_id: modalAtivar.plano.id,
-        ativo: true, contrato_aceito_em: new Date().toISOString(),
-        aceite_pendente: false, inicio: dataLocalStr(new Date()),
-      }).select('id').single()
-      if (error) throw error
+      // Quem já teve este plano e foi desativado tem a linha guardada (UNIQUE cliente_id+plano_id):
+      // reativa a mesma linha em vez de inserir outra, senão o banco recusa por duplicidade.
+      const { data: existente, error: errBusca } = await supabase.from('cliente_planos')
+        .select('id').eq('cliente_id', cliente.id).eq('plano_id', modalAtivar.plano.id).maybeSingle()
+      if (errBusca) throw errBusca
+      let novoCp: { id: string } | null = null
+      if (existente) {
+        const { error } = await supabase.from('cliente_planos').update({
+          ativo: true, contrato_aceito_em: new Date().toISOString(),
+          aceite_pendente: false, inicio: dataLocalStr(new Date()), fim: null,
+          token_aceite: null, token_expira_em: null,
+        }).eq('id', existente.id)
+        if (error) throw error
+        novoCp = { id: existente.id }
+      } else {
+        const { data, error } = await supabase.from('cliente_planos').insert({
+          cliente_id: cliente.id, plano_id: modalAtivar.plano.id,
+          ativo: true, contrato_aceito_em: new Date().toISOString(),
+          aceite_pendente: false, inicio: dataLocalStr(new Date()),
+        }).select('id').single()
+        if (error) throw error
+        novoCp = data
+      }
       // Plano do Just CT: grava o aceite do Termo de Adesão (multa R$99). Se falhar,
       // não desfaz a ativação — a trava do /agendar pede o termo de novo na reserva.
       if (modalAtivar.plano.unidades?.tipo === 'ct') {
