@@ -20,7 +20,7 @@ import { avisoPinheirosEncerradaBot, semPinheirosAtiva, respostaPinheirosEncerra
 import { hojeSP } from '@/lib/tempo'
 // Mesmas travas determinísticas do WhatsApp (piso de 100%): o Instagram era um cérebro
 // separado SEM nenhuma trava, então lamento/concordância/promessa vazavam. Aplicadas na saída.
-import { semLamentacao, semCanalExterno, semJanelaInventada, semAdmitirCulpaCancel, semPrazoRelogioCancel, semRestricaoGoldClub, semValidacaoRetroativa } from '@/lib/whatsapp/agente'
+import { semLamentacao, semCanalExterno, semJanelaInventada, semAdmitirCulpaCancel, semPrazoRelogioCancel, semRestricaoGoldClub, semValidacaoRetroativa, resgatarHybrid } from '@/lib/whatsapp/agente'
 
 const MODELO = 'claude-sonnet-4-6'
 const MAX_ITERACOES = 4
@@ -242,7 +242,7 @@ export async function responderInstagram(params: {
     // participação no drama e promessa da equipe ("vou garantir que chegue", "faz total
     // sentido", "merece atenção"...) antes de enviar.
     const limpo = semPinheirosAtiva(semLamentacao(semCanalExterno(semValidacaoRetroativa(semRestricaoGoldClub(semPrazoRelogioCancel(semAdmitirCulpaCancel(semJanelaInventada(texto)))))))).trim()
-    return limpo || `Pode mandar de novo? 😊 Se preferir um atendimento completo, chama no WhatsApp 👉 ${WHATSAPP_LINK}`
+    return resgatarHybrid(mensagem, limpo || `Pode mandar de novo? 😊 Se preferir um atendimento completo, chama no WhatsApp 👉 ${WHATSAPP_LINK}`)
   }
 
   return `Deu um probleminha aqui 😅. Chama a gente no WhatsApp que resolvo na hora 👉 ${WHATSAPP_LINK}`

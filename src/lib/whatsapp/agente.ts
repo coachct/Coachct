@@ -225,6 +225,21 @@ function semRevelarIgnorancia(texto: string): string {
   return /[A-Za-zÀ-ÿ0-9]/.test(limpo) && limpo.length >= 15 ? limpo : FALLBACK_EQUIPE
 }
 
+// RESGATE HYBRID/HYROX (piso 100%): a regra do Running & Hybrid / Hyrox está no prompt e é
+// forte, mas o modelo AINDA deflecta ("é novidade, em breve", "a equipe te responde") numa
+// pergunta sobre a modalidade nova — caso real 30/11 ("É tipo Hyrox né?" → caiu no fallback da
+// equipe). Rede determinística: se a mensagem do cliente é sobre Hyrox/Running & Hybrid/"nova
+// modalidade" E a resposta FINAL saiu como DEFLEXÃO, troca pela copy certa (a info está AQUI).
+// Só dispara quando a resposta já falhou — NÃO mexe em resposta boa nem em fluxo de reserva.
+const RE_PERGUNTA_HYBRID = /hyrox|runn?ing\s*&?\s*(e\s+)?hybr|h[íi]brid|nova\s+modalidade|modalidade\s+nova|treino\s+novo|modalidade\s+hybr/i
+const RE_DEFLEXAO_INFO = /equipe\s+te\s+(responde|retorna)|time\s+te\s+(responde|retorna)|(equipe|time)[^.!?]{0,40}(responde|retorna|te\s+ajuda)[^.!?]{0,25}breve|por\s+aqui\s+em\s+breve|em\s+breve\s+[^.\n]*(divulg|retorn|respond|infos?)|(é|e)\s+novidade[^.\n]*em\s+breve|n[ãa]o\s+tenho\s+(essa|a)\s+(inform|certeza)|n[ãa]o\s+tenho\s+(essa\s+)?informa[çc]/i
+const COPY_HYBRID = 'Sim, é no estilo HYROX! 🔥 O Running & Hybrid é a nossa modalidade nova do Club: corrida intervalada com funcional e equipamentos de treino híbrido (SkiErg, remo, sled, wall ball, sandbag), focada em performance. Serve do iniciante ao avançado — a intensidade fica com você 💪\n\nRola às SEGUNDAS e QUINTAS (todas as aulas da sala de Running) e aos DOMINGOS às 09:30, 10:30 e 11:30. Aceita normalmente Wellhub/Gympass, TotalPass e ClassPass, igual às outras aulas do Club.\n\nPra treinar é só reservar pela grade no site 👉 https://www.justclubct.com.br/aulas 😊'
+export function resgatarHybrid(mensagem: string, textoFinal: string): string {
+  if (!RE_PERGUNTA_HYBRID.test(String(mensagem || ''))) return textoFinal
+  if (!RE_DEFLEXAO_INFO.test(String(textoFinal || ''))) return textoFinal
+  return COPY_HYBRID
+}
+
 // TRAVA DETERMINÍSTICA: a janela de agendamento (7 dias parceiro / 14 dias Coach CT Pro)
 // SEMPRE conta a partir de HOJE — nunca da data da compra/ativação/contratação do plano. O
 // modelo inventou "a antecedência de 14 dias funciona a partir do dia em que você comprou o
@@ -1897,8 +1912,8 @@ A última mensagem inclui uma IMAGEM (quase sempre um print da tela do app/site:
       return out
     }
     const rev = await revisarResposta({ client, faqTxt, transcript, draft, escalou: false })
-    if (rev) return { texto: rev.escalar ? FALLBACK_SEM_INFO : finaliza(rev.texto) }
-    return { texto: finaliza(draft) }
+    const final = rev ? (rev.escalar ? FALLBACK_SEM_INFO : finaliza(rev.texto)) : finaliza(draft)
+    return { texto: resgatarHybrid(mensagem, final) }
   }
-  return { texto: FALLBACK_SEM_INFO }
+  return { texto: resgatarHybrid(mensagem, FALLBACK_SEM_INFO) }
 }
