@@ -226,18 +226,31 @@ function semRevelarIgnorancia(texto: string): string {
 }
 
 // RESGATE HYBRID/HYROX (piso 100%): a regra do Running & Hybrid / Hyrox está no prompt e é
-// forte, mas o modelo AINDA deflecta ("é novidade, em breve", "a equipe te responde") numa
-// pergunta sobre a modalidade nova — caso real 30/11 ("É tipo Hyrox né?" → caiu no fallback da
-// equipe). Rede determinística: se a mensagem do cliente é sobre Hyrox/Running & Hybrid/"nova
-// modalidade" E a resposta FINAL saiu como DEFLEXÃO, troca pela copy certa (a info está AQUI).
-// Só dispara quando a resposta já falhou — NÃO mexe em resposta boa nem em fluxo de reserva.
+// forte, mas o modelo AINDA erra sobre a modalidade nova de 2 jeitos: (1) DEFLECTA ("é novidade,
+// em breve", "a equipe te responde") e (2) INVENTA que "não aceita / não está integrada aos apps
+// parceiros (Gympass/Wellhub/TotalPass/ClassPass)" — FALSO, o Hybrid aceita igual ao Running +
+// Funcional (casos reais 30/11). Rede determinística: se o assunto é Hyrox/Running & Hybrid (na
+// mensagem, no histórico recente OU na própria resposta) E a resposta final (a) deflectou OU
+// (b) negou os parceiros → troca pela copy certa. Só dispara quando a resposta ERROU — NÃO mexe
+// em resposta boa (não nega parceiro nem deflecta) nem em fluxo de reserva.
 const RE_PERGUNTA_HYBRID = /hyrox|runn?ing\s*&?\s*(e\s+)?hybr|h[íi]brid|nova\s+modalidade|modalidade\s+nova|treino\s+novo|modalidade\s+hybr/i
 const RE_DEFLEXAO_INFO = /equipe\s+te\s+(responde|retorna)|time\s+te\s+(responde|retorna)|(equipe|time)[^.!?]{0,40}(responde|retorna|te\s+ajuda)[^.!?]{0,25}breve|por\s+aqui\s+em\s+breve|em\s+breve\s+[^.\n]*(divulg|retorn|respond|infos?)|(é|e)\s+novidade[^.\n]*em\s+breve|n[ãa]o\s+tenho\s+(essa|a)\s+(inform|certeza)|n[ãa]o\s+tenho\s+(essa\s+)?informa[çc]/i
-const COPY_HYBRID = 'Sim, é no estilo HYROX! 🔥 O Running & Hybrid é a nossa modalidade nova do Club: corrida intervalada com funcional e equipamentos de treino híbrido (SkiErg, remo, sled, wall ball, sandbag), focada em performance. Serve do iniciante ao avançado — a intensidade fica com você 💪\n\nRola às SEGUNDAS e QUINTAS (todas as aulas da sala de Running) e aos DOMINGOS às 09:30, 10:30 e 11:30. Aceita normalmente Wellhub/Gympass, TotalPass e ClassPass, igual às outras aulas do Club.\n\nPra treinar é só reservar pela grade no site 👉 https://www.justclubct.com.br/aulas 😊'
-export function resgatarHybrid(mensagem: string, textoFinal: string): string {
-  if (!RE_PERGUNTA_HYBRID.test(String(mensagem || ''))) return textoFinal
-  if (!RE_DEFLEXAO_INFO.test(String(textoFinal || ''))) return textoFinal
-  return COPY_HYBRID
+// Nega parceiro: "não está integrada aos apps", "ainda não aceita gympass", "não dá pra fazer
+// pelo wellhub", "só dá pra reservar pelo site" (implicando que os apps não valem). SEMPRE errado
+// pro Hybrid — ele aceita os parceiros normalmente.
+const RE_NEGA_PARCEIRO = /(n[ãa]o\s+(est[áa]|esta)\s+integrad|ainda\s+n[ãa]o\s+(aceita|est[áa]|tem|funciona|d[áa]|integr|dispon)|n[ãa]o\s+aceita|n[ãa]o\s+(d[áa]|da)\s+(pra\s+)?(fazer|usar|reservar|agendar|marcar)\s+(pel|pelo|com|no|na|via)|n[ãa]o\s+(est[áa]|esta|funciona)\s+(dispon[íi]vel\s+)?(n|pel|pelo|via|com\s+os?)\s*(app|parceir|gympass|wellhub))[^.\n]{0,45}(gympass|wellhub|total\s*pass|class\s*pass|apps?\s+parceir|parceir)|s[óo]\s+(d[áa]|da)\s+pra?\s+reservar\s+(direto\s+)?pel[oa]\s+(nosso\s+)?site/i
+const COPY_HYBRID_PARCEIRO = 'Aceita sim! 🔥 O Running & Hybrid funciona com as MESMAS regras das outras aulas do Club: aceita normalmente Wellhub/Gympass, TotalPass e ClassPass, igual ao Running + Funcional. É a nossa modalidade nova — corrida intervalada com funcional e equipamentos de treino híbrido (estilo HYROX), do iniciante ao avançado 💪\n\nRola às SEGUNDAS e QUINTAS (todas as aulas da sala de Running) e aos DOMINGOS às 09:30, 10:30 e 11:30. Pra treinar é só reservar pela grade no site 👉 https://www.justclubct.com.br/aulas 😊'
+const COPY_HYBRID_GERAL = 'Sim, é no estilo HYROX! 🔥 O Running & Hybrid é a nossa modalidade nova do Club: corrida intervalada com funcional e equipamentos de treino híbrido (SkiErg, remo, sled, wall ball, sandbag), focada em performance. Serve do iniciante ao avançado — a intensidade fica com você 💪\n\nRola às SEGUNDAS e QUINTAS (todas as aulas da sala de Running) e aos DOMINGOS às 09:30, 10:30 e 11:30. Aceita normalmente Wellhub/Gympass, TotalPass e ClassPass, igual às outras aulas do Club. Pra treinar é só reservar pela grade no site 👉 https://www.justclubct.com.br/aulas 😊'
+export function resgatarHybrid(mensagem: string, textoFinal: string, historico?: Array<{ content?: string }>): string {
+  const msg = String(mensagem || '')
+  const txt = String(textoFinal || '')
+  const histTxt = (historico || []).slice(-4).map((t) => String(t?.content || '')).join('\n')
+  // Negou parceiro: basta o assunto ser Hybrid em QUALQUER lugar (mensagem, histórico ou resposta).
+  if (RE_NEGA_PARCEIRO.test(txt) && (RE_PERGUNTA_HYBRID.test(msg) || RE_PERGUNTA_HYBRID.test(histTxt) || RE_PERGUNTA_HYBRID.test(txt))) return COPY_HYBRID_PARCEIRO
+  // Deflectou: pergunta atual (ou a própria resposta) é sobre Hybrid — não uso histórico aqui pra
+  // não sequestrar uma deflexão legítima de outro assunto dentro de uma thread que tocou no Hybrid.
+  if (RE_DEFLEXAO_INFO.test(txt) && (RE_PERGUNTA_HYBRID.test(msg) || RE_PERGUNTA_HYBRID.test(txt))) return COPY_HYBRID_GERAL
+  return txt
 }
 
 // TRAVA DETERMINÍSTICA: a janela de agendamento (7 dias parceiro / 14 dias Coach CT Pro)
@@ -1913,7 +1926,7 @@ A última mensagem inclui uma IMAGEM (quase sempre um print da tela do app/site:
     }
     const rev = await revisarResposta({ client, faqTxt, transcript, draft, escalou: false })
     const final = rev ? (rev.escalar ? FALLBACK_SEM_INFO : finaliza(rev.texto)) : finaliza(draft)
-    return { texto: resgatarHybrid(mensagem, final) }
+    return { texto: resgatarHybrid(mensagem, final, historico) }
   }
-  return { texto: resgatarHybrid(mensagem, FALLBACK_SEM_INFO) }
+  return { texto: resgatarHybrid(mensagem, FALLBACK_SEM_INFO, historico) }
 }
