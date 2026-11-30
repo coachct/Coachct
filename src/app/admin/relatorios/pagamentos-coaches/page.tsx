@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
 import { createClient } from '@/lib/supabase'
 import { calcularHorasProfessor } from '@/lib/pagamento-coach'
+import { PINHEIROS_ID } from '@/lib/pinheiros'
 import { DollarSign, CheckCircle } from 'lucide-react'
 
 function dataLocalStr(d: Date) {
@@ -108,7 +109,10 @@ export default function PagamentosCoachesPage() {
   }
 
   async function carregarUnidades() {
-    const { data } = await supabase.from('unidades').select('id, nome, tipo').eq('ativo', true).order('nome')
+    // Pinheiros encerrou em 28/11/2026 (unidades.ativo=false), mas segue aqui: as aulas
+    // dadas lá antes do fechamento ainda precisam ser pagas aos coaches.
+    const { data } = await supabase.from('unidades').select('id, nome, tipo')
+      .or(`ativo.eq.true,id.eq.${PINHEIROS_ID}`).order('nome')
     setUnidades(data || [])
     if (data && data.length > 0) setUnidadesSel([data[0]])
   }
