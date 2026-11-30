@@ -324,7 +324,7 @@ export default function Player({ treino: t, onFechar, cabecalho }: {
           {/* conteúdo */}
           <div className="flex-1 min-h-0">
             {blocoExplicacao
-              ? <SalaEmVolta b={blocoExplicacao} relogio={relogioCentro} />
+              ? <SalaEmVolta b={blocoExplicacao} relogio={relogioCentro} tempo={mmss(blocoExplicacao.etapa_seg)} />
               : <Conteudo seg={seg} t={t} relogio={relogioCentro} aSeguir={aSeguir} />}
           </div>
 
@@ -510,7 +510,8 @@ function Conteudo({ seg, t, relogio, aSeguir }: { seg: Segmento; t: Treino; relo
 
 // Opção A (aprovada 27/11): relógio no meio; E1/E2 à esquerda, E3 embaixo do relógio, E4/E5 à direita.
 // Usada nas etapas do bloco e, igual, na explicação (o coach mostra as estações com o mesmo mapa).
-function SalaEmVolta({ b, relogio }: { b: Bloco; relogio: React.ReactNode }) {
+// tempo: só na explicação, o tempo da estação no canto de cada card (30/11, Ricardo); nas etapas não aparece.
+function SalaEmVolta({ b, relogio, tempo }: { b: Bloco; relogio: React.ReactNode; tempo?: string }) {
   const chao = estacoesChao(b)
   // Sem texto de esteira por código: usa o que estiver escrito na linha da corrida (senão "—")
   const corridaGeral = b.estacoes.find(e => e.estacao === 'corrida')
@@ -522,6 +523,7 @@ function SalaEmVolta({ b, relogio }: { b: Bloco; relogio: React.ReactNode }) {
         <div className="flex items-baseline gap-[calc(var(--u)*0.8)] shrink-0">
           <span className={`${G} text-[calc(var(--u)*4.2)] font-bold text-[#7ff0bd] leading-none`}>{codChao(p)}</span>
           <span className={`${G} text-[calc(var(--u)*2.6)] font-bold leading-tight truncate`}>{nomeNaSala(e, p)}</span>
+          {tempo && <span className={`${G} ml-auto shrink-0 self-start text-[calc(var(--u)*1.5)] font-semibold tabular-nums text-[#a1a1aa]`}>{tempo}</span>}
         </div>
         <TextoQueEnche texto={textoChao(e, p) || '—'} className="text-[#f2f2f4] font-semibold" max={0.16} />
         <div className="basis-[36%] shrink-0 min-h-0 rounded-[calc(var(--u)*0.8)] bg-[#2a0f1e] border border-[#ff2d9b] px-[calc(var(--u)*0.9)] py-[calc(var(--u)*0.5)] flex flex-col">
