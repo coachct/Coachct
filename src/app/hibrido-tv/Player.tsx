@@ -260,7 +260,7 @@ export default function Player({ treino: t, onFechar, cabecalho }: {
   // Esteira × chão com corrida por código: as 5 colunas precisam de altura, o relógio encolhe um pouco
   const blocoAtual = !fim && (seg.tipo === 'etapa' || seg.tipo === 'transicao') ? t.blocos[seg.bloco] : null
   const mapaCodigos = !!blocoAtual && blocoAtual.formato === 'grupos_ab' && estacoesChao(blocoAtual).some(e => e.esteira?.trim())
-  // Sala com os 5 códigos: relógio no meio da tela, E1/E2 à esquerda, E3 embaixo do relógio, E4/E5 à direita
+  // Sala com os 5 códigos: em cima E2, E3, E4; embaixo E1, relógio, E5
   // Padrão em qualquer faixa (30/11, Ricardo): vale mesmo sem texto de esteira por código
   const salaEmVoltaBloco = !!blocoAtual && blocoAtual.formato === 'grupos_ab' && estacoesChao(blocoAtual).length === 5 && !(seg.tipo === 'transicao' && seg.fimBloco)
   // Explicação: mesmo mapa da sala, com o primeiro bloco que tem os 5 códigos
@@ -509,7 +509,7 @@ function Conteudo({ seg, t, relogio, aSeguir }: { seg: Segmento; t: Treino; relo
   return <ConteudoCircuito seg={seg} b={b} />
 }
 
-// Opção A (aprovada 27/11): relógio no meio; E1/E2 à esquerda, E3 embaixo do relógio, E4/E5 à direita.
+// Opção A (aprovada 27/11): mapa da sala. Ordem desde 30/11: em cima E2, E3, E4; embaixo E1, relógio, E5.
 // Usada nas etapas do bloco e, igual, na explicação (o coach mostra as estações com o mesmo mapa).
 // tempo: só na explicação, o tempo da estação no canto de cada card (30/11, Ricardo); nas etapas não aparece.
 function SalaEmVolta({ b, relogio, tempo }: { b: Bloco; relogio: React.ReactNode; tempo?: string }) {
@@ -536,15 +536,16 @@ function SalaEmVolta({ b, relogio, tempo }: { b: Bloco; relogio: React.ReactNode
   }
   return (
     <div className="h-full grid grid-cols-[1fr_1.2fr_1fr] grid-rows-2 gap-[calc(var(--u)*1)]">
+      {/* Ordem da sala (30/11, Ricardo): em cima E2, E3, E4; embaixo E1, relógio, E5 */}
+      {card(1)}
+      {card(2)}
+      {card(3)}
       {card(0)}
       <div className="flex flex-col items-center justify-center gap-[calc(var(--u)*0.6)] text-center min-h-0">
         {/* Só o tempo (27/11, pedido do Ricardo): grupos, chão e "a seguir" saíram deste centro */}
         {relogio}
       </div>
       {card(4)}
-      {card(1)}
-      {card(2)}
-      {card(3)}
     </div>
   )
 }
