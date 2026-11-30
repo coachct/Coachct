@@ -260,10 +260,11 @@ export default function Player({ treino: t, onFechar, cabecalho }: {
   const blocoAtual = !fim && (seg.tipo === 'etapa' || seg.tipo === 'transicao') ? t.blocos[seg.bloco] : null
   const mapaCodigos = !!blocoAtual && blocoAtual.formato === 'grupos_ab' && estacoesChao(blocoAtual).some(e => e.esteira?.trim())
   // Sala com os 5 códigos: relógio no meio da tela, E1/E2 à esquerda, E3 embaixo do relógio, E4/E5 à direita
-  const salaEmVoltaBloco = mapaCodigos && estacoesChao(blocoAtual!).length === 5 && !(seg.tipo === 'transicao' && seg.fimBloco)
-  // Explicação: mesmo mapa da sala, com o primeiro bloco que tem os 5 códigos e a esteira de cada um
+  // Padrão em qualquer faixa (30/11, Ricardo): vale mesmo sem texto de esteira por código
+  const salaEmVoltaBloco = !!blocoAtual && blocoAtual.formato === 'grupos_ab' && estacoesChao(blocoAtual).length === 5 && !(seg.tipo === 'transicao' && seg.fimBloco)
+  // Explicação: mesmo mapa da sala, com o primeiro bloco que tem os 5 códigos
   const blocoExplicacao = !fim && seg.tipo === 'explicacao'
-    ? t.blocos.find(b => b.formato === 'grupos_ab' && estacoesChao(b).length === 5 && estacoesChao(b).some(e => e.esteira?.trim())) || null
+    ? t.blocos.find(b => b.formato === 'grupos_ab' && estacoesChao(b).length === 5) || null
     : null
   const salaEmVolta = salaEmVoltaBloco || !!blocoExplicacao
   const relogioCentro = salaEmVolta ? (
@@ -511,6 +512,9 @@ function Conteudo({ seg, t, relogio, aSeguir }: { seg: Segmento; t: Treino; relo
 // Usada nas etapas do bloco e, igual, na explicação (o coach mostra as estações com o mesmo mapa).
 function SalaEmVolta({ b, relogio }: { b: Bloco; relogio: React.ReactNode }) {
   const chao = estacoesChao(b)
+  // Sem texto de esteira por código: usa o que estiver escrito na linha da corrida (senão "—")
+  const corridaGeral = b.estacoes.find(e => e.estacao === 'corrida')
+  const esteiraGeral = [corridaGeral?.instrucao, corridaGeral?.meta].filter(Boolean).join(' · ')
   const card = (p: number) => {
     const e = chao[p]
     return (
@@ -522,7 +526,7 @@ function SalaEmVolta({ b, relogio }: { b: Bloco; relogio: React.ReactNode }) {
         <TextoQueEnche texto={textoChao(e, p) || '—'} className="text-[#f2f2f4] font-semibold" max={0.16} />
         <div className="basis-[36%] shrink-0 min-h-0 rounded-[calc(var(--u)*0.8)] bg-[#2a0f1e] border border-[#ff2d9b] px-[calc(var(--u)*0.9)] py-[calc(var(--u)*0.5)] flex flex-col">
           <div className="text-[calc(var(--u)*1.3)] uppercase tracking-[0.1em] text-[#ff6db8] font-semibold shrink-0">Esteira</div>
-          <TextoQueEnche texto={e.esteira || '—'} className="text-white font-bold" max={0.16} />
+          <TextoQueEnche texto={e.esteira || esteiraGeral || '—'} className="text-white font-bold" max={0.16} />
         </div>
       </div>
     )
@@ -562,11 +566,12 @@ function ConteudoAB({ seg, b, relogio, aSeguir }: { seg: Extract<Segmento, { tip
     : 'Chão → esteira do mesmo código · Esteira → chão do código seguinte (E5 → E1)'
   // Corrida por código: uma coluna por código (E1…E5) com o chão em cima e a esteira embaixo,
   // texto inteiro (quebra linha, sem cortar). Quem está em cada lado vai no topo.
+  // Sala com os 5 códigos: layout padrão em qualquer faixa, com ou sem texto de esteira por código
+  if (relogio && chao.length === 5) return <SalaEmVolta b={b} relogio={relogio} />
   if (porCodigo) {
     const grupoEsteira = aEsteira ? 'A' : 'B'
     const grupoChao = aEsteira ? 'B' : 'A'
     const vai = seg.tipo === 'transicao' ? 'vai para ' : ''
-    if (relogio && chao.length === 5) return <SalaEmVolta b={b} relogio={relogio} />
     return (
       <div className="h-full flex flex-col gap-[calc(var(--u)*0.9)]">
         {seg.tipo === 'transicao'
