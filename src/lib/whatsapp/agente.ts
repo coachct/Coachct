@@ -233,7 +233,7 @@ function semRevelarIgnorancia(texto: string): string {
 // mensagem, no histórico recente OU na própria resposta) E a resposta final (a) deflectou OU
 // (b) negou os parceiros → troca pela copy certa. Só dispara quando a resposta ERROU — NÃO mexe
 // em resposta boa (não nega parceiro nem deflecta) nem em fluxo de reserva.
-const RE_PERGUNTA_HYBRID = /hyrox|runn?ing\s*&?\s*(e\s+)?hybr|h[íi]brid|nova\s+modalidade|modalidade\s+nova|treino\s+novo|modalidade\s+hybr/i
+const RE_PERGUNTA_HYBRID = /hyrox|runn?ing\s*&?\s*(e\s+)?hybr|h[íi]brid|nova\s+modalidade|modalidade\s+nova|(treino|aula|modalidade)\s+nov[ao]|modalidade\s+hybr/i
 const RE_DEFLEXAO_INFO = /equipe\s+te\s+(responde|retorna)|time\s+te\s+(responde|retorna)|(equipe|time)[^.!?]{0,40}(responde|retorna|te\s+ajuda)[^.!?]{0,25}breve|por\s+aqui\s+em\s+breve|em\s+breve\s+[^.\n]*(divulg|retorn|respond|infos?)|(é|e)\s+novidade[^.\n]*em\s+breve|n[ãa]o\s+tenho\s+(essa|a)\s+(inform|certeza)|n[ãa]o\s+tenho\s+(essa\s+)?informa[çc]/i
 // Nega parceiro: "não está integrada aos apps", "ainda não aceita gympass", "não dá pra fazer
 // pelo wellhub", "só dá pra reservar pelo site" (implicando que os apps não valem). SEMPRE errado
@@ -250,6 +250,12 @@ export function resgatarHybrid(mensagem: string, textoFinal: string, historico?:
   // Deflectou: pergunta atual (ou a própria resposta) é sobre Hybrid — não uso histórico aqui pra
   // não sequestrar uma deflexão legítima de outro assunto dentro de uma thread que tocou no Hybrid.
   if (RE_DEFLEXAO_INFO.test(txt) && (RE_PERGUNTA_HYBRID.test(msg) || RE_PERGUNTA_HYBRID.test(txt))) return COPY_HYBRID_GERAL
+  // Respondeu a MODALIDADE ERRADA (caso real 01/12): o cliente perguntou do Running & Hybrid e a
+  // resposta descreveu/nomeou o "Running + Funcional" SEM nunca citar Hybrid/híbrido → trocou de
+  // modalidade. Gate na MENSAGEM ATUAL (não no histórico) pra NÃO pegar quem de fato perguntou do
+  // Running + Funcional. Uma resposta a uma pergunta de Hybrid que nomeia o Running + Funcional e
+  // não fala "Hybrid" está sempre errada.
+  if (RE_PERGUNTA_HYBRID.test(msg) && !/h[íi]brid|hybrid/i.test(txt) && /running\s*\+?\s*funcional/i.test(txt)) return COPY_HYBRID_GERAL
   return txt
 }
 
@@ -1755,6 +1761,7 @@ Quando perguntarem QUAIS horários de AULA existem / sobre a GRADE de aula do Cl
 ATENÇÃO — ESSE LINK É SÓ PRA PERGUNTA DE GRADE/QUAIS HORÁRIOS (REGRA CRÍTICA — não dispare fora de contexto): o cliente MENCIONAR uma hora NÃO transforma a mensagem numa pergunta de grade. Se ele fala de CHECK-IN ("posso fazer check-in às 9h?"), de MULTA/COBRANÇA/FALTA ("tá falando que cobra 49,99 por falta"), de CANCELAMENTO, de ATRASO, ou de uma RESERVA/treino DELE — o assunto é ESSE, e você responde ISSO, NUNCA o link da grade. Mandar o link do calendário pra quem perguntou de check-in ou de cobrança é resposta fora de contexto e é PROIBIDO. Primeiro ENTENDA o que a pessoa está perguntando; só mande a grade se a dúvida for genuinamente "quais horários/que horas tem aula".
 
 # RUNNING & HYBRID (REGRA)
+1ª REGRA — ASSOCIAÇÃO (a mais importante): "Hyrox", "treino híbrido", "híbrido", "treino novo", "aula nova", "modalidade nova", "running e híbrido" = TODOS são o NOSSO **Running & Hybrid**. Assim que o cliente usar qualquer um desses termos, o assunto JÁ É o Running & Hybrid — responda sobre o Running & Hybrid, com as infos abaixo. NUNCA responda descrevendo o "Running + Funcional" (nem outra aula) quando o cliente perguntou de Hybrid/Hyrox/treino novo — é o erro mais comum e é PROIBIDO.
 O RUNNING & HYBRID é uma das NOSSAS modalidades FIXAS do JustClub (Vila Olímpia) — está no mesmo nível do Lift, Lift for Girls e Running + Funcional. SEMPRE que você listar as aulas/modalidades do Club, a lista é: **Lift, Lift for Girls, Running + Funcional E Running & Hybrid**. É PROIBIDO listar as aulas do Club sem o Running & Hybrid (o cliente já reclamou disso). É o treino de corrida com funcional da Just com equipamentos de treino híbrido (SkiErg, remo, sled, wall ball, sandbag), sempre intervalado com corrida, focado em performance e provas de corrida híbrida (como o HYROX).
 - NÍVEL / "qual o nível dessa aula?": serve do INICIANTE ao AVANÇADO — a intensidade e a carga ficam com o aluno, cada um faz no seu ritmo. NÃO é só pra avançado. (Se perguntarem o nível do Running & Hybrid, responda ISSO — não troque pela info de outra aula.)
 - NÃO CONFUNDA com o Running + Funcional: são aulas DIFERENTES. Se o cliente fala de Running & Hybrid, responda do Running & Hybrid — nunca chame de "Running + Funcional" nem responda com a info do Running + Funcional.
