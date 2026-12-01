@@ -253,6 +253,21 @@ export function resgatarHybrid(mensagem: string, textoFinal: string, historico?:
   return txt
 }
 
+// TRAVA DETERMINÍSTICA: o Running & Hybrid é modalidade FIXA do Club, mas o modelo ainda lista
+// as aulas como "Lift, Lift for Girls e Running + Funcional" e ESQUECE o Hybrid (caso real 01/12,
+// o cliente até PEDIU Running & Hybrid e o bot listou sem ele). Se a resposta enumera as aulas do
+// Club (tem "Lift for Girls" + "Running" juntos) e NÃO cita Hybrid, injeta o Running & Hybrid no
+// fim da lista. Gate forte: "Lift for Girls" só aparece quando é a lista de modalidades.
+export function semEsquecerHybrid(texto: string): string {
+  const t = String(texto || '')
+  if (!/lift\s+for\s+girls/i.test(t) || !/running/i.test(t) || /h[íi]brid|hybrid/i.test(t)) return t
+  // Caso comum: a lista termina em "... e Running + Funcional" → vira "..., Running + Funcional e Running & Hybrid".
+  const inj = t.replace(/,?\s*\be\s+running\s*\+?\s*funcional\b/i, ', Running + Funcional e Running & Hybrid')
+  if (inj !== t) return inj
+  // Running + Funcional não estava no fim da lista: acrescenta uma linha curta.
+  return t.replace(/\s*$/, '') + '\n\nE tem também o Running & Hybrid, nossa modalidade nova (estilo HYROX)! 🔥'
+}
+
 // TRAVA DETERMINÍSTICA: a janela de agendamento (7 dias parceiro / 14 dias Coach CT Pro)
 // SEMPRE conta a partir de HOJE — nunca da data da compra/ativação/contratação do plano. O
 // modelo inventou "a antecedência de 14 dias funciona a partir do dia em que você comprou o
@@ -309,7 +324,7 @@ export function semPrazoRelogioCancel(texto: string): string {
 const RE_CLUB_AULA = /aulas?\s+d[oe]\s+(justclub|club)|aulas?\s+coletiv|lift\s+for\s+girls|\blift\b|running\s*\+?\s*funcional/i
 const RE_RESTRICAO_HORARIO = /restri[çc][ãa]o\s+de\s+hor[áa]rio|hor[áa]rio\s+restrito|\b0?9\s*h?\s*(?:h|às|as|a|at[ée]|[-–—])\s*1[67]\s*h?\b/i
 const RE_SEM_RESTRICAO = /sem\s+restri|n[ãa]o\s+(tem|h[áa])\s+restri|qualquer\s+(dia|hor[áa]rio)/i
-const FRASE_GOLD_CLUB_OK = 'No JustClub (Lift, Lift for Girls e Running + Funcional) o Gold já é aceito, sem restrição de horário — vale qualquer dia e horário da grade.'
+const FRASE_GOLD_CLUB_OK = 'No JustClub (Lift, Lift for Girls, Running + Funcional e Running & Hybrid) o Gold já é aceito, sem restrição de horário — vale qualquer dia e horário da grade.'
 export function semRestricaoGoldClub(texto: string): string {
   const t = String(texto || '')
   if (!RE_RESTRICAO_HORARIO.test(t)) return t
@@ -362,7 +377,7 @@ export function semValidacaoRetroativa(texto: string): string {
 
 /** Passada determinística final aplicada a TODA resposta enviada ao cliente. */
 function finalizarTexto(texto: string, contextoCancel = false): string {
-  return semPinheirosAtiva(semLamentacao(semRevelarIgnorancia(garantirLinkPlanos(semCanalExterno(semTelefoneInventado(limparMecanicaCancel(semValidacaoRetroativa(semRestricaoGoldClub(semPrazoRelogioCancel(semAdmitirCulpaCancel(semJanelaInventada(texto))))), contextoCancel)))))))
+  return semEsquecerHybrid(semPinheirosAtiva(semLamentacao(semRevelarIgnorancia(garantirLinkPlanos(semCanalExterno(semTelefoneInventado(limparMecanicaCancel(semValidacaoRetroativa(semRestricaoGoldClub(semPrazoRelogioCancel(semAdmitirCulpaCancel(semJanelaInventada(texto))))), contextoCancel))))))))
 }
 
 // TRAVA DETERMINÍSTICA: NUNCA falar de multa NEM de cartão (garantia) se o cliente não
@@ -618,7 +633,7 @@ Se ela JÁ disse o assunto junto com o pedido, não fique perguntando de novo: t
 - AGENDAR um treino de personal (Just CT) — ver a regra obrigatória abaixo.
 - CANCELAR um agendamento de personal (Just CT) — ver a regra obrigatória abaixo.
 - Colocar o cliente na FILA de espera de um horário lotado, e TIRAR da fila — ver a regra abaixo.
-- Consultar as AULAS do JustClub (coletivas: lift, lift for girls, running funcional) disponíveis num dia/unidade, com vagas (ferramenta aulas_club_disponiveis). Passe a unidade (Vila Olímpia ou Pinheiros) e a data.
+- Consultar as AULAS do JustClub (coletivas: lift, lift for girls, running + funcional, running & hybrid) disponíveis num dia/unidade, com vagas (ferramenta aulas_club_disponiveis). Passe a unidade (Vila Olímpia ou Pinheiros) e a data.
 - RESERVAR uma aula do JustClub: Lift, Lift for Girls, Running & Hybrid (só Vila Olímpia) e Running Funcional (neste, escolhendo a posição) — ver a regra abaixo.
 - CANCELAR uma reserva do JustClub — ver a regra abaixo (use proximas_reservas_club para achar o id).
 - RECUPERAR o ACESSO ao site (quem não consegue logar, esqueceu a senha ou nunca acessou) — ver a regra abaixo.
@@ -948,7 +963,7 @@ const TOOLS: Anthropic.Tool[] = [
   },
   {
     name: 'historico_treinos',
-    description: 'Histórico recente de treinos JÁ PASSADOS, reunindo o PERSONAL (Coach CT: realizado/falta) E as AULAS do JustClub (Lift, Lift for Girls, Running Funcional: presente/falta), mais recentes primeiro, cada um com "treino" (modalidade) e "status". Use para "meus últimos treinos"/frequência E para achar uma aula que o cliente diz ter FEITO ou PERDIDO/FALTADO (ex.: "perdi a aula de hoje"). ATENÇÃO: as aulas do Club com presença/falta só aparecem AQUI — NÃO em proximas_reservas_club (que só traz reserva FUTURA em aberto). Então SEMPRE consulte historico_treinos antes de dizer que "não tem reserva/histórico".',
+    description: 'Histórico recente de treinos JÁ PASSADOS, reunindo o PERSONAL (Coach CT: realizado/falta) E as AULAS do JustClub (Lift, Lift for Girls, Running + Funcional, Running & Hybrid: presente/falta), mais recentes primeiro, cada um com "treino" (modalidade, nome PRONTO — copie) e "status". Use para "meus últimos treinos"/frequência E para achar uma aula que o cliente diz ter FEITO ou PERDIDO/FALTADO (ex.: "perdi a aula de hoje"). ATENÇÃO: as aulas do Club com presença/falta só aparecem AQUI — NÃO em proximas_reservas_club (que só traz reserva FUTURA em aberto). Então SEMPRE consulte historico_treinos antes de dizer que "não tem reserva/histórico".',
     input_schema: { type: 'object', properties: {}, required: [] },
   },
   {
@@ -1740,7 +1755,9 @@ Quando perguntarem QUAIS horários de AULA existem / sobre a GRADE de aula do Cl
 ATENÇÃO — ESSE LINK É SÓ PRA PERGUNTA DE GRADE/QUAIS HORÁRIOS (REGRA CRÍTICA — não dispare fora de contexto): o cliente MENCIONAR uma hora NÃO transforma a mensagem numa pergunta de grade. Se ele fala de CHECK-IN ("posso fazer check-in às 9h?"), de MULTA/COBRANÇA/FALTA ("tá falando que cobra 49,99 por falta"), de CANCELAMENTO, de ATRASO, ou de uma RESERVA/treino DELE — o assunto é ESSE, e você responde ISSO, NUNCA o link da grade. Mandar o link do calendário pra quem perguntou de check-in ou de cobrança é resposta fora de contexto e é PROIBIDO. Primeiro ENTENDA o que a pessoa está perguntando; só mande a grade se a dúvida for genuinamente "quais horários/que horas tem aula".
 
 # RUNNING & HYBRID (REGRA)
-O RUNNING & HYBRID é a modalidade nova da JustClub VILA OLÍMPIA (só lá). É o treino de corrida com funcional da Just com equipamentos de treino híbrido (SkiErg, remo, sled, wall ball, sandbag), sempre intervalado com corrida, focado em performance e provas de corrida híbrida (como o HYROX). Serve do iniciante ao avançado: intensidade e carga ficam com o aluno.
+O RUNNING & HYBRID é uma das NOSSAS modalidades FIXAS do JustClub (Vila Olímpia) — está no mesmo nível do Lift, Lift for Girls e Running + Funcional. SEMPRE que você listar as aulas/modalidades do Club, a lista é: **Lift, Lift for Girls, Running + Funcional E Running & Hybrid**. É PROIBIDO listar as aulas do Club sem o Running & Hybrid (o cliente já reclamou disso). É o treino de corrida com funcional da Just com equipamentos de treino híbrido (SkiErg, remo, sled, wall ball, sandbag), sempre intervalado com corrida, focado em performance e provas de corrida híbrida (como o HYROX).
+- NÍVEL / "qual o nível dessa aula?": serve do INICIANTE ao AVANÇADO — a intensidade e a carga ficam com o aluno, cada um faz no seu ritmo. NÃO é só pra avançado. (Se perguntarem o nível do Running & Hybrid, responda ISSO — não troque pela info de outra aula.)
+- NÃO CONFUNDA com o Running + Funcional: são aulas DIFERENTES. Se o cliente fala de Running & Hybrid, responda do Running & Hybrid — nunca chame de "Running + Funcional" nem responda com a info do Running + Funcional.
 - HYROX = é o NOSSO Running & Hybrid (REGRA — nunca negue): se perguntarem de "Hyrox", "aula de hyrox", "treino de hyrox" ou "como faço pra participar do hyrox", é TERMINANTEMENTE PROIBIDO dizer que "a gente não tem Hyrox" — o nosso Running & Hybrid É exatamente esse treino no estilo Hyrox. Responda que sim, o nosso Running & Hybrid é o treino híbrido/Hyrox, e diga como participar: é só reservar a aula pela grade no site 👉 https://www.justclubct.com.br/aulas. E, ao listar as modalidades do Club, INCLUA sempre o Running & Hybrid.
 - Dias: SEGUNDA e QUINTA (todas as aulas da sala de Running desses dias) e DOMINGO às 09:30, 10:30 e 11:30. Nos outros dias a sala segue com o Running + Funcional tradicional.
 - Aula de 50 min, até 40 vagas. Reserva SÓ DA VAGA, sem escolher posição (diferente do Running + Funcional, que tem mapa).
