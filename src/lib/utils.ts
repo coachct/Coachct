@@ -74,6 +74,7 @@ export function perfLabel(ocupacaoPct: number): { txt: string; color: string } {
 // português depois do prefixo técnico:
 //   APP_1_POR_DIA        — um treino por dia por app (Wellhub/TotalPass)
 //   ILIMITADO_1_POR_AULA — plano ilimitado vale uma posição por aula
+//   ILIMITADO_FIM_PLANO  — crédito do ilimitado não paga aula depois do fim do plano
 // Aqui só tiramos o prefixo pra mostrar pro aluno.
 // Janela preferencial das aulas inaugurais do Running & Hybrid de 29/11 (texto do Ricardo).
 export const MSG_PREFERENCIA_FREQUENTES = 'Ops, somente clientes Just frequentes, possuem preferencia de agendamento até dia 26/11 às 12:00. Após isso, todos conseguem agendar livremente.'
@@ -83,6 +84,7 @@ const TRAVAS_NEGOCIO: Record<string, string> = {
   CT_DIA_NAO_ABERTO: 'Esse dia ainda não abriu para agendamento.',
   CT_HORARIO_LOTADO: 'Esse horário acabou de lotar. Escolha outro horário ou entre na fila de espera.',
   ILIMITADO_1_POR_AULA: 'O plano ilimitado vale só para o titular — uma posição por aula.',
+  ILIMITADO_FIM_PLANO: 'Esta aula é depois do fim do seu plano ilimitado.',
   PREFERENCIA_FREQUENTES: MSG_PREFERENCIA_FREQUENTES,
   PREFERENCIA_FECHADA: 'reservas liberadas em 26/11 19hr',
   AGENDAMENTO_CT_BLOQUEADO: 'Notamos que você não tem comparecido aos treinos, o que está ocasionando coaches sem atendimentos em horários que temos alunos querendo agendamentos. Favor entrar em contato com a equipe via whatsapp para liberarmos novamente os seus agendamentos.',
