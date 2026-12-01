@@ -86,7 +86,7 @@ const TRAVAS_NEGOCIO: Record<string, string> = {
   ILIMITADO_1_POR_AULA: 'O plano ilimitado vale só para o titular — uma posição por aula.',
   ILIMITADO_FIM_PLANO: 'Esta aula é depois do fim do seu plano ilimitado.',
   PREFERENCIA_FREQUENTES: MSG_PREFERENCIA_FREQUENTES,
-  PREFERENCIA_FECHADA: 'reservas liberadas em 26/11 19hr',
+  PREFERENCIA_FECHADA: 'Em breve',
   AGENDAMENTO_CT_BLOQUEADO: 'Notamos que você não tem comparecido aos treinos, o que está ocasionando coaches sem atendimentos em horários que temos alunos querendo agendamentos. Favor entrar em contato com a equipe via whatsapp para liberarmos novamente os seus agendamentos.',
 }
 export function mensagemTravaApp(error: any): string | null {
