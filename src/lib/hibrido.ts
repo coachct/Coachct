@@ -690,3 +690,24 @@ export function fmtData(data: string | null) {
   const [y, m, d] = data.split('-')
   return `${d}/${m}/${y.slice(2)}`
 }
+
+// ── Dias do Running & Hybrid nos bots (WhatsApp + Instagram) ──────────────────
+// Grade nova vale a partir de 07/12/2026: manhã de seg/qui às 05:45/06:45/07:45 e noite de
+// ter/qua/sex também Hybrid. Até lá os textos dizem "a partir de 07/12"; na virada do dia 07
+// (horário de SP) o aviso some sozinho, sem deploy. Chamar na hora de responder (não em const).
+export const GRADE_0712 = Date.parse('2026-12-07T00:00:00-03:00')
+export const antesGrade0712 = (agora: number = Date.now()) => agora < GRADE_0712
+
+/** Frase das respostas fixas (COPY_HYBRID_*). */
+export function diasHybridCopy(): string {
+  return antesGrade0712()
+    ? 'Rola às SEGUNDAS e QUINTAS (todas as aulas da sala de Running), a partir de 07/12 também às TERÇAS, QUARTAS e SEXTAS nas aulas da noite, e aos DOMINGOS às 09:30, 10:30 e 11:30.'
+    : 'Rola às SEGUNDAS e QUINTAS (todas as aulas da sala de Running), às TERÇAS, QUARTAS e SEXTAS nas aulas da noite, e aos DOMINGOS às 09:30, 10:30 e 11:30.'
+}
+
+/** Linha "- Dias:" da regra RUNNING & HYBRID no prompt dos dois cérebros. */
+export function diasHybridPrompt(): string {
+  return antesGrade0712()
+    ? '- Dias: SEGUNDA e QUINTA (todas as aulas da sala de Running desses dias; a partir de 07/12 as da manhã passam a ser 05:45, 06:45 e 07:45, no lugar de 06:00 e 07:00), TERÇA, QUARTA e SEXTA nas aulas da NOITE a partir de 07/12 (18:30 e 19:30; sexta só 18:30) e DOMINGO às 09:30, 10:30 e 11:30. Nos demais horários (manhã e almoço de terça, quarta e sexta, e sábado) a sala segue com o Running + Funcional tradicional.'
+    : '- Dias: SEGUNDA e QUINTA (todas as aulas da sala de Running desses dias; de manhã às 05:45, 06:45 e 07:45), TERÇA, QUARTA e SEXTA nas aulas da NOITE (18:30 e 19:30; sexta só 18:30) e DOMINGO às 09:30, 10:30 e 11:30. Nos demais horários (manhã e almoço de terça, quarta e sexta, e sábado) a sala segue com o Running + Funcional tradicional.'
+}

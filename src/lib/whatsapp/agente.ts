@@ -33,6 +33,7 @@ import { cancelarAgendamentoCt, horariosDisponiveisCt, agendarCt, entrarFilaCt, 
 import { agoraEmSaoPaulo } from './consultas'
 import { avisoBlackNovemberBot } from '@/lib/blackFriday'
 import { avisoPinheirosEncerradaBot, semPinheirosAtiva, respostaPinheirosEncerrada } from '@/lib/pinheiros'
+import { diasHybridCopy, diasHybridPrompt } from '@/lib/hibrido'
 
 interface ContextoGeral {
   enderecos: UnidadeInfo[]
@@ -239,23 +240,23 @@ const RE_DEFLEXAO_INFO = /equipe\s+te\s+(responde|retorna)|time\s+te\s+(responde
 // pelo wellhub", "só dá pra reservar pelo site" (implicando que os apps não valem). SEMPRE errado
 // pro Hybrid — ele aceita os parceiros normalmente.
 const RE_NEGA_PARCEIRO = /(n[ãa]o\s+(est[áa]|esta)\s+integrad|ainda\s+n[ãa]o\s+(aceita|est[áa]|tem|funciona|d[áa]|integr|dispon)|n[ãa]o\s+aceita|n[ãa]o\s+(d[áa]|da)\s+(pra\s+)?(fazer|usar|reservar|agendar|marcar)\s+(pel|pelo|com|no|na|via)|n[ãa]o\s+(est[áa]|esta|funciona)\s+(dispon[íi]vel\s+)?(n|pel|pelo|via|com\s+os?)\s*(app|parceir|gympass|wellhub))[^.\n]{0,45}(gympass|wellhub|total\s*pass|class\s*pass|apps?\s+parceir|parceir)|s[óo]\s+(d[áa]|da)\s+pra?\s+reservar\s+(direto\s+)?pel[oa]\s+(nosso\s+)?site/i
-const COPY_HYBRID_PARCEIRO = 'Aceita sim! 🔥 O Running & Hybrid funciona com as MESMAS regras das outras aulas do Club: aceita normalmente Wellhub/Gympass, TotalPass e ClassPass, igual ao Running + Funcional. É a nossa modalidade nova — corrida intervalada com funcional e equipamentos de treino híbrido (estilo HYROX), do iniciante ao avançado 💪\n\nRola às SEGUNDAS e QUINTAS (todas as aulas da sala de Running), a partir de 07/12 também às TERÇAS, QUARTAS e SEXTAS nas aulas da noite, e aos DOMINGOS às 09:30, 10:30 e 11:30. Pra treinar é só reservar pela grade no site 👉 https://www.justclubct.com.br/aulas 😊'
-const COPY_HYBRID_GERAL = 'Sim, é no estilo HYROX! 🔥 O Running & Hybrid é a nossa modalidade nova do Club: corrida intervalada com funcional e equipamentos de treino híbrido (SkiErg, remo, sled, wall ball, sandbag), focada em performance. Serve do iniciante ao avançado — a intensidade fica com você 💪\n\nRola às SEGUNDAS e QUINTAS (todas as aulas da sala de Running), a partir de 07/12 também às TERÇAS, QUARTAS e SEXTAS nas aulas da noite, e aos DOMINGOS às 09:30, 10:30 e 11:30. Aceita normalmente Wellhub/Gympass, TotalPass e ClassPass, igual às outras aulas do Club. Pra treinar é só reservar pela grade no site 👉 https://www.justclubct.com.br/aulas 😊'
+const copyHybridParceiro = () => 'Aceita sim! 🔥 O Running & Hybrid funciona com as MESMAS regras das outras aulas do Club: aceita normalmente Wellhub/Gympass, TotalPass e ClassPass, igual ao Running + Funcional. É a nossa modalidade nova — corrida intervalada com funcional e equipamentos de treino híbrido (estilo HYROX), do iniciante ao avançado 💪\n\n' + diasHybridCopy() + ' Pra treinar é só reservar pela grade no site 👉 https://www.justclubct.com.br/aulas 😊'
+const copyHybridGeral = () => 'Sim, é no estilo HYROX! 🔥 O Running & Hybrid é a nossa modalidade nova do Club: corrida intervalada com funcional e equipamentos de treino híbrido (SkiErg, remo, sled, wall ball, sandbag), focada em performance. Serve do iniciante ao avançado — a intensidade fica com você 💪\n\n' + diasHybridCopy() + ' Aceita normalmente Wellhub/Gympass, TotalPass e ClassPass, igual às outras aulas do Club. Pra treinar é só reservar pela grade no site 👉 https://www.justclubct.com.br/aulas 😊'
 export function resgatarHybrid(mensagem: string, textoFinal: string, historico?: Array<{ content?: string }>): string {
   const msg = String(mensagem || '')
   const txt = String(textoFinal || '')
   const histTxt = (historico || []).slice(-4).map((t) => String(t?.content || '')).join('\n')
   // Negou parceiro: basta o assunto ser Hybrid em QUALQUER lugar (mensagem, histórico ou resposta).
-  if (RE_NEGA_PARCEIRO.test(txt) && (RE_PERGUNTA_HYBRID.test(msg) || RE_PERGUNTA_HYBRID.test(histTxt) || RE_PERGUNTA_HYBRID.test(txt))) return COPY_HYBRID_PARCEIRO
+  if (RE_NEGA_PARCEIRO.test(txt) && (RE_PERGUNTA_HYBRID.test(msg) || RE_PERGUNTA_HYBRID.test(histTxt) || RE_PERGUNTA_HYBRID.test(txt))) return copyHybridParceiro()
   // Deflectou: pergunta atual (ou a própria resposta) é sobre Hybrid — não uso histórico aqui pra
   // não sequestrar uma deflexão legítima de outro assunto dentro de uma thread que tocou no Hybrid.
-  if (RE_DEFLEXAO_INFO.test(txt) && (RE_PERGUNTA_HYBRID.test(msg) || RE_PERGUNTA_HYBRID.test(txt))) return COPY_HYBRID_GERAL
+  if (RE_DEFLEXAO_INFO.test(txt) && (RE_PERGUNTA_HYBRID.test(msg) || RE_PERGUNTA_HYBRID.test(txt))) return copyHybridGeral()
   // Respondeu a MODALIDADE ERRADA (caso real 01/12): o cliente perguntou do Running & Hybrid e a
   // resposta descreveu/nomeou o "Running + Funcional" SEM nunca citar Hybrid/híbrido → trocou de
   // modalidade. Gate na MENSAGEM ATUAL (não no histórico) pra NÃO pegar quem de fato perguntou do
   // Running + Funcional. Uma resposta a uma pergunta de Hybrid que nomeia o Running + Funcional e
   // não fala "Hybrid" está sempre errada.
-  if (RE_PERGUNTA_HYBRID.test(msg) && !/h[íi]brid|hybrid/i.test(txt) && /running\s*\+?\s*funcional/i.test(txt)) return COPY_HYBRID_GERAL
+  if (RE_PERGUNTA_HYBRID.test(msg) && !/h[íi]brid|hybrid/i.test(txt) && /running\s*\+?\s*funcional/i.test(txt)) return copyHybridGeral()
   return txt
 }
 
@@ -1766,7 +1767,7 @@ O RUNNING & HYBRID é uma das NOSSAS modalidades FIXAS do JustClub (Vila Olímpi
 - NÍVEL / "qual o nível dessa aula?": serve do INICIANTE ao AVANÇADO — a intensidade e a carga ficam com o aluno, cada um faz no seu ritmo. NÃO é só pra avançado. (Se perguntarem o nível do Running & Hybrid, responda ISSO — não troque pela info de outra aula.)
 - NÃO CONFUNDA com o Running + Funcional: são aulas DIFERENTES. Se o cliente fala de Running & Hybrid, responda do Running & Hybrid — nunca chame de "Running + Funcional" nem responda com a info do Running + Funcional.
 - HYROX = é o NOSSO Running & Hybrid (REGRA — nunca negue): se perguntarem de "Hyrox", "aula de hyrox", "treino de hyrox" ou "como faço pra participar do hyrox", é TERMINANTEMENTE PROIBIDO dizer que "a gente não tem Hyrox" — o nosso Running & Hybrid É exatamente esse treino no estilo Hyrox. Responda que sim, o nosso Running & Hybrid é o treino híbrido/Hyrox, e diga como participar: é só reservar a aula pela grade no site 👉 https://www.justclubct.com.br/aulas. E, ao listar as modalidades do Club, INCLUA sempre o Running & Hybrid.
-- Dias: SEGUNDA e QUINTA (todas as aulas da sala de Running desses dias; a partir de 07/12 as da manhã passam a ser 05:45, 06:45 e 07:45, no lugar de 06:00 e 07:00), TERÇA, QUARTA e SEXTA nas aulas da NOITE a partir de 07/12 (18:30 e 19:30; sexta só 18:30) e DOMINGO às 09:30, 10:30 e 11:30. Nos demais horários (manhã e almoço de terça, quarta e sexta, e sábado) a sala segue com o Running + Funcional tradicional.
+${diasHybridPrompt()}
 - Aula de 50 min, até 40 vagas. Reserva SÓ DA VAGA, sem escolher posição (diferente do Running + Funcional, que tem mapa).
 - Créditos, planos, apps parceiros, prazo de cancelamento e multa: tudo IGUAL ao Running + Funcional.
 - APPS PARCEIROS (pergunta comum): o Running & Hybrid ACEITA NORMALMENTE Wellhub/Gympass, TotalPass e ClassPass — exatamente como as outras aulas do JustClub. Se perguntarem "o Hybrid aceita Gympass/Wellhub/TotalPass/ClassPass?" / "vai aceitar normal?", responda SIM, aceita normalmente os três, igual às demais aulas. É TERMINANTEMENTE PROIBIDO dizer "não tenho informação sobre essa modalidade", "é novidade, em breve divulgamos" ou jogar pra equipe — a info está AQUI, você responde na hora.
