@@ -2,7 +2,7 @@
 // Página explicativa do Running & Hybrid (JustClub Vila Olímpia).
 // ESBOÇO para o Ricardo revisar: textos são sugestão a partir do que ele passou (24/11).
 import Link from 'next/link'
-import { Footprints, Dumbbell, Flame, Trophy, CalendarDays, Timer, Ticket, SlidersHorizontal } from 'lucide-react'
+import { Footprints, Dumbbell, Flame, Trophy, Timer, Ticket, SlidersHorizontal } from 'lucide-react'
 import SiteHeader from '@/components/SiteHeader'
 
 const LIMA = '#d4f53c'
@@ -24,15 +24,23 @@ const EQUIPAMENTOS = [
   { nome: 'Sandbag', desc: 'Carregar, levantar e avançar com carga instável.' },
 ]
 
-// Grade nova vale a partir de 07/12/2026 (ter/qua/sex à noite viram Hybrid). Até lá o card
-// avisa "A partir de 07/12"; na virada do dia 07 (horário de SP) o aviso some sozinho, sem deploy.
+// Grade nova vale a partir de 07/12/2026 (manhã de seg/qui 05:45/06:45/07:45; noite de ter/qua/sex
+// vira Hybrid). Até lá a seção avisa "Grade a partir de 07/12"; na virada do dia 07 (horário de SP)
+// o aviso some sozinho, sem deploy.
 const GRADE_0712 = Date.parse('2026-12-07T00:00:00-03:00')
-const DESC_DIAS = Date.now() < GRADE_0712
-  ? 'Segunda, quinta e domingo, todas as aulas são Running & Hybrid. A partir de 07/12, terça, quarta e sexta, nas aulas da noite. Nos outros horários, segue o nosso Running Funcional tradicional.'
-  : 'Segunda, quinta e domingo, todas as aulas são Running & Hybrid. Terça, quarta e sexta, nas aulas da noite. Nos outros horários, segue o nosso Running Funcional tradicional.'
+const ANTES_0712 = Date.now() < GRADE_0712
+
+// Dias e horários do Running & Hybrid (grade de 07/12 em diante). Se a grade mudar, mudar aqui.
+const DIAS = [
+  { dia: 'Seg', horarios: ['05:45', '06:45', '07:45', '12:15', '18:30', '19:30'] },
+  { dia: 'Ter', horarios: ['18:30', '19:30'] },
+  { dia: 'Qua', horarios: ['18:30', '19:30'] },
+  { dia: 'Qui', horarios: ['05:45', '06:45', '07:45', '12:15', '18:30', '19:30'] },
+  { dia: 'Sex', horarios: ['18:30'] },
+  { dia: 'Dom', horarios: ['09:30', '10:30', '11:30'] },
+]
 
 const COMO_FUNCIONA = [
-  { Icone: CalendarDays, titulo: 'Seg a Sex · Dom', desc: DESC_DIAS },
   { Icone: Timer, titulo: '50 minutos', desc: 'A mesma duração das aulas que você já conhece.' },
   { Icone: Ticket, titulo: 'Reserve só a vaga', desc: 'Não precisa escolher posição: garantiu a vaga, é só chegar.' },
   { Icone: SlidersHorizontal, titulo: 'No seu ritmo', desc: 'Intensidade e carga ficam com você, do iniciante ao avançado.' },
@@ -72,6 +80,12 @@ export default function RunningHybridPage() {
         .rh-como-ic { color: ${LIMA}; margin-bottom: 1rem; }
         .rh-como-t { font-family: 'Bebas Neue', sans-serif; font-size: 30px; letter-spacing: .5px; color: #fff; }
         .rh-como-d { font-size: 14px; color: #a8a8a8; margin-top: .4rem; line-height: 1.55; }
+        .rh-dias-aviso { text-align: center; font-family: 'DM Mono', monospace; font-size: 14px; letter-spacing: 3px; text-transform: uppercase; color: ${LIMA}; margin: -2rem 0 2rem; }
+        .rh-dias { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1rem; }
+        .rh-dia { background: #101010; border: 1px solid #222; border-radius: 16px; padding: 1.5rem 1rem; text-align: center; }
+        .rh-dia-n { font-family: 'Bebas Neue', sans-serif; font-size: 56px; line-height: 1; letter-spacing: 1px; color: ${LIMA}; margin-bottom: 1rem; }
+        .rh-dia-h { font-family: 'Bebas Neue', sans-serif; font-size: 30px; line-height: 1.25; letter-spacing: 1px; color: #fff; }
+        .rh-grid3-como { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2rem; }
         .rh-cta { display: inline-block; background: ${LIMA}; color: #0b0b0b; border-radius: 999px; padding: 1rem 2.25rem; font-weight: 700; font-size: 16px; text-decoration: none; transition: opacity .2s; }
         .rh-cta:hover { opacity: .85; }
         .rh-cta-g { display: inline-block; border: 1.5px solid #333; color: #f0f0f0; border-radius: 999px; padding: 1rem 2.25rem; font-weight: 600; font-size: 16px; text-decoration: none; transition: border-color .2s; }
@@ -84,7 +98,10 @@ export default function RunningHybridPage() {
           .rh-dna { grid-template-columns: 1fr; gap: 1.5rem; text-align: center; }
           .rh-quem-t { font-size: 22px; }
           .rh-lead { font-size: 16px; }
-          .rh-grid-como { grid-template-columns: 1fr; gap: 1rem; }
+          .rh-grid3-como { grid-template-columns: 1fr; gap: 1rem; }
+          .rh-dias { grid-template-columns: 1fr 1fr; }
+          .rh-dia-n { font-size: 48px; }
+          .rh-dia-h { font-size: 26px; }
         }
       `}</style>
 
@@ -176,11 +193,28 @@ export default function RunningHybridPage() {
         </div>
       </section>
 
-      {/* 5. Como funciona */}
+      {/* 5. Dias e horários: um card grande por dia */}
+      <section className="rh-sec">
+        <div className="rh-wrap">
+          <h2 className="rh-h2">Dias e horários</h2>
+          {ANTES_0712 && <div className="rh-dias-aviso">Grade a partir de 07/12</div>}
+          <div className="rh-dias">
+            {DIAS.map(({ dia, horarios }) => (
+              <div key={dia} className="rh-dia">
+                <div className="rh-dia-n">{dia}</div>
+                {horarios.map(h => <div key={h} className="rh-dia-h">{h}</div>)}
+              </div>
+            ))}
+          </div>
+          <p className="rh-nota">Nos outros horários, segue o nosso Running Funcional tradicional.</p>
+        </div>
+      </section>
+
+      {/* 6. Como funciona */}
       <section className="rh-sec">
         <div className="rh-wrap">
           <h2 className="rh-h2">Como funciona</h2>
-          <div className="rh-grid4 rh-grid-como">
+          <div className="rh-grid3-como">
             {COMO_FUNCIONA.map(({ Icone, titulo, desc }) => (
               <div key={titulo} className="rh-como">
                 <Icone size={30} strokeWidth={1.75} className="rh-como-ic" />
@@ -192,7 +226,7 @@ export default function RunningHybridPage() {
         </div>
       </section>
 
-      {/* 6. Chamada final */}
+      {/* 7. Chamada final */}
       <section className="rh-sec" style={{ textAlign: 'center' }}>
         <div className="rh-wrap">
           <h2 className="rh-h2" style={{ marginBottom: '2rem' }}>Bora correr <span style={{ color: LIMA }}>e ficar mais forte</span>?</h2>
