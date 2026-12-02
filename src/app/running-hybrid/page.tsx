@@ -24,8 +24,15 @@ const EQUIPAMENTOS = [
   { nome: 'Sandbag', desc: 'Carregar, levantar e avançar com carga instável.' },
 ]
 
+// Grade nova vale a partir de 07/12/2026 (ter/qua/sex à noite viram Hybrid). Até lá o card
+// avisa "A partir de 07/12"; na virada do dia 07 (horário de SP) o aviso some sozinho, sem deploy.
+const GRADE_0712 = Date.parse('2026-12-07T00:00:00-03:00')
+const DESC_DIAS = Date.now() < GRADE_0712
+  ? 'Segunda, quinta e domingo, todas as aulas são Running & Hybrid. A partir de 07/12, terça, quarta e sexta, nas aulas da noite. Nos outros horários, segue o nosso Running Funcional tradicional.'
+  : 'Segunda, quinta e domingo, todas as aulas são Running & Hybrid. Terça, quarta e sexta, nas aulas da noite. Nos outros horários, segue o nosso Running Funcional tradicional.'
+
 const COMO_FUNCIONA = [
-  { Icone: CalendarDays, titulo: 'Seg · Qui · Dom', desc: 'Todas as aulas do dia são Running & Hybrid. Nos outros dias, segue o nosso Running Funcional tradicional.' },
+  { Icone: CalendarDays, titulo: 'Seg a Sex · Dom', desc: DESC_DIAS },
   { Icone: Timer, titulo: '50 minutos', desc: 'A mesma duração das aulas que você já conhece.' },
   { Icone: Ticket, titulo: 'Reserve só a vaga', desc: 'Não precisa escolher posição: garantiu a vaga, é só chegar.' },
   { Icone: SlidersHorizontal, titulo: 'No seu ritmo', desc: 'Intensidade e carga ficam com você, do iniciante ao avançado.' },
