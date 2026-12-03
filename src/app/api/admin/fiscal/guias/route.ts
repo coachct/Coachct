@@ -130,9 +130,11 @@ export async function POST(req: NextRequest) {
       const client = new Anthropic() // lê ANTHROPIC_API_KEY do ambiente
       const resp = await client.messages.create({
         model: MODELO,
-        max_tokens: 1500,
+        max_tokens: 8000,
         tools: [FERRAMENTA],
-        tool_choice: { type: 'tool', name: 'registrar_guia' },
+        // Os modelos atuais recusam (400) a chamada forçada de ferramenta: fica em auto
+        // e o pedido manda responder sempre pela ferramenta.
+        tool_choice: { type: 'auto' },
         messages: [
           {
             role: 'user',
@@ -141,7 +143,8 @@ export async function POST(req: NextRequest) {
               {
                 type: 'text',
                 text:
-                  'Leia esta guia de pagamento de tributo da empresa (Brasil) e registre os dados com a ferramenta. ' +
+                  'Leia esta guia de pagamento de tributo da empresa (Brasil) e registre os dados chamando a ferramenta registrar_guia. ' +
+                  'Responda SEMPRE chamando a ferramenta, uma única vez, sem texto solto — mesmo que o arquivo não seja uma guia (eh_guia false). ' +
                   'Use só o que está escrito na guia — campo que não aparece fica null, não deduza. ' +
                   'Depois compare com a lista de débitos em aberto abaixo e indique o item que corresponde a esta guia ' +
                   '(pelo número do parcelamento/inscrição, número da parcela, órgão, período e valor). ' +

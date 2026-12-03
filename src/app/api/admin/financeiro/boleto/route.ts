@@ -18,7 +18,7 @@ export const maxDuration = 60
 const BUCKET = 'financeiro-anexos'
 // A Vercel corta corpo de requisição acima de ~4,5 MB; a tela reduz a foto antes de enviar.
 const MAX_BYTES = 4 * 1024 * 1024
-const MODELO = process.env.FINANCEIRO_BOLETO_MODELO || 'claude-sonnet-5-5'
+const MODELO = process.env.FINANCEIRO_BOLETO_MODELO || 'claude-opus-5-5'
 const TIPOS_OK = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp']
 const PAPEIS = ['admin', 'coordenadora']
 
@@ -88,9 +88,11 @@ export async function POST(req: NextRequest) {
       const client = new Anthropic() // lê ANTHROPIC_API_KEY do ambiente
       const resp = await client.messages.create({
         model: MODELO,
-        max_tokens: 1200,
+        max_tokens: 8000,
         tools: [FERRAMENTA],
-        tool_choice: { type: 'tool', name: 'registrar_conta' },
+        // Os modelos atuais recusam (400) a chamada forçada de ferramenta: fica em auto
+        // e o pedido manda responder sempre pela ferramenta.
+        tool_choice: { type: 'auto' },
         messages: [{
           role: 'user',
           content: [
@@ -98,7 +100,8 @@ export async function POST(req: NextRequest) {
             {
               type: 'text',
               text:
-                'Leia este boleto ou conta a pagar de uma empresa (Brasil) e registre os dados com a ferramenta. ' +
+                'Leia este boleto ou conta a pagar de uma empresa (Brasil) e registre os dados chamando a ferramenta registrar_conta. ' +
+                'Responda SEMPRE chamando a ferramenta, uma única vez, sem texto solto — mesmo que o arquivo não seja uma conta (eh_conta false). ' +
                 'Use só o que está escrito no documento — o que não aparece ou não está legível fica null, não deduza. ' +
                 'O valor é o total a pagar; o vencimento é a data de vencimento do documento. ' +
                 'Depois compare o beneficiário com a lista de fornecedores (pelo CNPJ/CPF ou pelo nome) e escolha a categoria da lista. ' +
