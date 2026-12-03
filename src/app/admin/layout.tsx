@@ -176,6 +176,7 @@ const grupoRH = {
   label: 'RH',
   icon: Briefcase,
   children: [
+    { label: 'Pendências', href: '/admin/rh/pendencias' },
     { label: 'Pessoas', href: '/admin/rh/pessoas' },
     { label: 'Documentos', href: '/admin/rh/documentos' },
     { label: 'Contratos e saídas', href: '/admin/rh/contratos' },

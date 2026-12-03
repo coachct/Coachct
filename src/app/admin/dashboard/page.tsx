@@ -6,6 +6,7 @@ import { KpiCard, PageHeader, Spinner } from '@/components/ui'
 import CardAcompanhados from '@/components/CardAcompanhados'
 import CardAvisoFaltas from '@/components/CardAvisoFaltas'
 import CardExcessoCoachCT from '@/components/CardExcessoCoachCT'
+import CardTarefas from '@/components/CardTarefas'
 import Link from 'next/link'
 import { CalendarDays, Dumbbell, ShoppingCart, Receipt, MessageCircle, Instagram, Star, UserX, Music } from 'lucide-react'
 
@@ -178,6 +179,9 @@ export default function AdminDashboard() {
           </div>
         )}
       </div>
+
+      {/* Tarefas e pendências urgentes do RH — só Ricardo e Ju */}
+      <CardTarefas />
 
       {/* Horários do CT com mais clientes que coaches — some sozinho se não tiver nenhum */}
       <CardExcessoCoachCT />
