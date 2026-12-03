@@ -204,6 +204,30 @@ export function semLamentacao(texto: string): string {
   return limpo.length >= 12 ? limpo : 'Isso é com a nossa equipe — eles te respondem por aqui em breve. 😊'
 }
 
+// TRAVA DETERMINÍSTICA: o bot CONFIRMA/EXPLICA uma funcionalidade que o cliente alega mas que
+// NÃO EXISTE no nosso sistema — clássico: "trava pedindo foto" → o bot responde "essa verificação
+// com foto é uma etapa de segurança do site" (caso real 03/12). Isso é (a) dar razão/aceitar como
+// verdade o que o cliente afirma e (b) INVENTAR feature. Não existe verificação/confirmação por
+// FOTO/SELFIE no nosso site. Corta, frase por frase, qualquer afirmação que valide isso ou invente
+// "etapa/passo de segurança/verificação". O resto (ex.: a frase neutra da equipe) é preservado.
+const RE_INVENTA_VERIF = /(verifica[çc][ãa]o|confirma[çc][ãa]o|valida[çc][ãa]o|autentica[çc][ãa]o)\s+(com|por|via|de|atrav[ée]s\s+de|usando)\s*(a\s+)?(foto|selfie|imagem|c[âa]mera)|(foto|selfie|imagem)\s+(de|para|pra|como)\s+(verifica|confirma|valida|seguran|autentica)|(é|e|faz\s+parte|trata-se\s+de|funciona\s+como)\s+(uma?\s+|de\s+uma?\s+)?(etapa|parte|passo|processo|medida|recurso|camada|sistema)\s+(de\s+|a\s+mais\s+de\s+)?(seguran|verifica|confirma|valida|autentica|prote[çc])/i
+export function semInventarVerificacao(texto: string): string {
+  const t = String(texto || '')
+  if (!RE_INVENTA_VERIF.test(t)) return t
+  const limpo = t
+    .split('\n')
+    .map((linha) =>
+      RE_INVENTA_VERIF.test(linha)
+        ? linha.split(/(?<=[.!?…])\s+/).filter((f) => !RE_INVENTA_VERIF.test(f)).join(' ').replace(/[ \t]+/g, ' ').trim()
+        : linha,
+    )
+    .map((linha) => (/[A-Za-zÀ-ÿ0-9]/.test(linha) ? linha : ''))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+  return limpo.length >= 12 ? limpo : FALLBACK_EQUIPE
+}
+
 // TRAVA DETERMINÍSTICA: NUNCA deixar o cliente ver que o bot "não sabe/não tem" (o Ricardo
 // pediu — fica feio). Corta frases de ignorância ("não tenho essa informação aqui", "não
 // tenho certeza", "não quero te passar errado", "não sei te confirmar"). Se sobrar algo útil
@@ -384,7 +408,7 @@ export function semValidacaoRetroativa(texto: string): string {
 
 /** Passada determinística final aplicada a TODA resposta enviada ao cliente. */
 function finalizarTexto(texto: string, contextoCancel = false): string {
-  return semEsquecerHybrid(semPinheirosAtiva(semLamentacao(semRevelarIgnorancia(garantirLinkPlanos(semCanalExterno(semTelefoneInventado(limparMecanicaCancel(semValidacaoRetroativa(semRestricaoGoldClub(semPrazoRelogioCancel(semAdmitirCulpaCancel(semJanelaInventada(texto))))), contextoCancel))))))))
+  return semEsquecerHybrid(semInventarVerificacao(semPinheirosAtiva(semLamentacao(semRevelarIgnorancia(garantirLinkPlanos(semCanalExterno(semTelefoneInventado(limparMecanicaCancel(semValidacaoRetroativa(semRestricaoGoldClub(semPrazoRelogioCancel(semAdmitirCulpaCancel(semJanelaInventada(texto))))), contextoCancel)))))))))
 }
 
 // TRAVA DETERMINÍSTICA: NUNCA falar de multa NEM de cartão (garantia) se o cliente não
@@ -1733,6 +1757,7 @@ Um nível de TotalPass/Wellhub vale "dele pra cima" e quase sempre dá acesso a 
 # NUNCA DÊ RAZÃO ao cliente nem aceite como VERDADE o que ele AFIRMA sem você verificar (REGRA CRÍTICA)
 Quando o cliente afirma algo que você NÃO consegue confirmar pelas ferramentas — "vocês cancelaram a aula", "o coach não apareceu", "fiz check-in no horário", "me confundi na data / foi um equívoco", "compareci no dia X", "paguei e não caiu", "me cobraram errado", "a aula sumiu", "já tinha reservado" — você NÃO tem como saber se é verdade (pode ser OU não). É TERMINANTEMENTE PROIBIDO: (a) CONCORDAR / dar razão ("é, realmente...", "isso foi um erro nosso", "você tem razão", "faz sentido"); (b) VALIDAR a versão dele / tratar o que ele alegou como fato estabelecido ou como motivo que justifica exceção/abono ("como você mencionou um equívoco na data, é isso que a equipe precisa revisar", "já que foi um engano, dá pra abonar"); (c) REPETIR a afirmação como fato aceito, mesmo no condicional ("se a aula foi cancelada pela gente, então..."); (d) INVENTAR consequência/solução em cima disso ("a vaga volta automaticamente", "a taxa vai ser abonada"). O certo é NEUTRO: não confirme NEM negue a versão dele, não bote culpa em ninguém, não prometa abono/estorno/exceção. Informe a REGRA objetiva (ex.: no-show se aplica ao agendamento não cancelado no prazo) e, se for algo que precise ser apurado, encaminhe pra EQUIPE verificar SEM prometer resultado nem dizer que "é isso que eles vão corrigir". Vale pra QUALQUER acusação/afirmação (cancelamento, falta, multa/cobrança, coach, reserva, data). (Reserva/check-in feito pelo APP do parceiro ou ClassPass = domínio deles, nem escala.)
 (e) NÃO REAFIRME nem repita de volta a QUEIXA / o desabafo do cliente pra "mostrar que entendeu" — ex.: cliente diz "tenho que ficar refazendo a senha toda hora" e você responde "é chato mesmo ficar resetando toda hora", ou "que saco isso", "realmente é ruim", "poxa, imagino como é frustrante". Isso é CONCORDAR/VALIDAR e é PROIBIDO (regra antiga do Ricardo: PARE DE CONCORDAR COM O CLIENTE). Vá DIRETO ao fato e à solução, SEM ecoar a reclamação — no exemplo, responda só "A gente resolve isso aqui agora!" e peça os dados, sem a frase de validação.
+(f) NÃO CONFIRME nem EXPLIQUE um comportamento/tela do site que o cliente relata e que você NÃO consegue verificar — e JAMAIS invente um motivo pra ele ("é uma etapa de segurança", "faz parte da verificação"). FATO: nosso site NÃO tem verificação/confirmação por FOTO/SELFIE. Então se o cliente disser "trava pedindo foto" / "pede uma selfie", é PROIBIDO responder que "essa verificação com foto é uma etapa de segurança do site" ou qualquer coisa que CONFIRME/EXPLIQUE isso — você estaria dando razão a uma alegação que não procede E inventando uma função que não existe. O certo: NÃO confirme o comportamento, resolva o acesso pelo fluxo normal (você gera a senha provisória e manda por aqui) e, se ela insistir que aparece algo estranho, encaminhe pra equipe VERIFICAR — sem confirmar nem explicar a tela que ela descreveu.
 
 # PLANO DO PARCEIRO "ATIVO" NO NOSSO SITE ≠ vínculo/assinatura com a Wellhub/TotalPass (REGRA)
 Quando o cliente estranhar que o plano do Wellhub/TotalPass aparece como ATIVO na conta DELE no nosso site (acha que é erro, que está sendo cobrado, ou que significa uma assinatura/vínculo ativo com o parceiro): ENTENDA e EXPLIQUE a verdade — esse "ativo" no NOSSO site é só um registro LOCAL, que a própria pessoa ativou em algum momento pra conseguir fazer a PRÉ-RESERVA das aulas aqui no nosso site, usando o acesso do parceiro. Ele NÃO tem vínculo direto com o app da Wellhub/TotalPass, NÃO significa assinatura ativa com o parceiro, NÃO é cobrança nossa e NÃO é erro. É só isso, ponto. É PROIBIDO dizer que "precisa corrigir", que "é um erro na sua conta", ou mandar ela ativar/reativar (já está ativo). O vínculo real e a cobrança são com o próprio app do parceiro, não com a gente.
