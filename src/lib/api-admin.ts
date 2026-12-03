@@ -13,7 +13,10 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js'
 // união discriminada, então `{ok:true}|{ok:false}` não compila no chamador.
 export async function exigirAdmin(
   req: NextRequest,
-  supabase: SupabaseClient
+  supabase: SupabaseClient,
+  // Papéis aceitos. O padrão é só admin; as rotas da tela de Coaches passam
+  // também 'coordenadora', porque a coordenação usa aquela tela.
+  papeis: string[] = ['admin']
 ): Promise<{ erro: NextResponse | null; userId: string }> {
   const cabecalho = req.headers.get('authorization') || ''
   const token = cabecalho.startsWith('Bearer ') ? cabecalho.slice(7) : ''
@@ -30,8 +33,8 @@ export async function exigirAdmin(
   const { data: perfil } = await supabase
     .from('perfis').select('role').eq('id', userData.user.id).maybeSingle()
 
-  if (perfil?.role !== 'admin') {
-    return { erro: NextResponse.json({ error: 'Apenas admin' }, { status: 403 }), userId: '' }
+  if (!perfil?.role || !papeis.includes(perfil.role)) {
+    return { erro: NextResponse.json({ error: 'Sem permissão' }, { status: 403 }), userId: '' }
   }
 
   return { erro: null, userId: userData.user.id }

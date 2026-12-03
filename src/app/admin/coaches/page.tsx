@@ -92,6 +92,13 @@ export default function CoachesPage() {
   const [filtroUnidade, setFiltroUnidade] = useState<string>('')
 
   const supabase = createClient()
+
+  // As rotas de criar/desativar coach e trocar senha exigem o login de quem chama.
+  async function cabecalhosApi() {
+    const { data } = await supabase.auth.getSession()
+    return { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session?.access_token || ''}` }
+  }
+
   const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro']
 
   useEffect(() => { loadCoaches(); carregarUnidades(); carregarVinculosUnidades() }, [])
@@ -323,7 +330,7 @@ export default function CoachesPage() {
   async function salvarSenha() {
     if (!senhaModal || !novaSenha || novaSenha.length < 6) { setMsgSenha('A senha deve ter pelo menos 6 caracteres.'); return }
     setSalvandoSenha(true); setMsgSenha('')
-    const res = await fetch('/api/admin/reset-senha', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: senhaModal.user_id, nova_senha: novaSenha }) })
+    const res = await fetch('/api/admin/reset-senha', { method: 'POST', headers: await cabecalhosApi(), body: JSON.stringify({ user_id: senhaModal.user_id, nova_senha: novaSenha }) })
     const json = await res.json()
     setSalvandoSenha(false)
     if (json.ok) { setMsgSenha('✅ Senha alterada!'); setNovaSenha(''); setTimeout(() => { setSenhaModal(null); setMsgSenha('') }, 1500) }
@@ -336,7 +343,7 @@ export default function CoachesPage() {
     // rescisão. Por isso o aviso: encerrar por data (que não apaga) é o caminho normal.
     if (!confirm(`Desativar ${coach.nome}?\n\nO histórico será preservado. O acesso será bloqueado imediatamente.\n\nA grade de horários dele será apagada — se ainda faltar gerar a rescisão, gere ANTES de desativar.`)) return
     setExcluindoCoach(coach.id)
-    const res = await fetch('/api/excluir-coach', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ coach_id: coach.id, user_id: coach.user_id }) })
+    const res = await fetch('/api/excluir-coach', { method: 'POST', headers: await cabecalhosApi(), body: JSON.stringify({ coach_id: coach.id, user_id: coach.user_id }) })
     const json = await res.json()
     setExcluindoCoach(null)
     if (json.ok) { setMsg(`${coach.nome} foi desativado.`); setExpandedCoach(null); loadCoaches() }
@@ -648,7 +655,7 @@ export default function CoachesPage() {
     if (!form.nome || !form.email || !form.senha) { setMsg('Preencha nome, email e senha.'); return }
     setSaving(true); setMsg('')
     try {
-      const res = await fetch('/api/criar-coach', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, contrato: 'PJ', adicional_por_aula: 0, valor_cliente_aula: 0 }) })
+      const res = await fetch('/api/criar-coach', { method: 'POST', headers: await cabecalhosApi(), body: JSON.stringify({ ...form, contrato: 'PJ', adicional_por_aula: 0, valor_cliente_aula: 0 }) })
       const data = await res.json()
       if (!res.ok) { setMsg('Erro: ' + data.error); setSaving(false); return }
       setMsg('Coach criado!'); setForm(EMPTY); setShowForm(false); loadCoaches()

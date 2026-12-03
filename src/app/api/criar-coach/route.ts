@@ -1,8 +1,13 @@
 import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
+import { exigirAdmin, supabaseAdmin as clienteAdmin } from '@/lib/api-admin'
 
 export async function POST(req: NextRequest) {
   try {
+    // Só admin ou coordenadora logados criam coach.
+    const { erro } = await exigirAdmin(req, clienteAdmin(), ['admin', 'coordenadora'])
+    if (erro) return erro
+
     const body = await req.json()
     const { nome, email, senha, cpf, contrato, salario_fixo, cargo, valor_hora, adicional_por_aula, valor_cliente_aula } = body
 

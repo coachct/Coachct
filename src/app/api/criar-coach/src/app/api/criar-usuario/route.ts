@@ -1,8 +1,13 @@
 import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
+import { exigirAdmin, supabaseAdmin as clienteAdmin } from '@/lib/api-admin'
 
 export async function POST(req: NextRequest) {
   try {
+    // Cria usuário com qualquer papel: só admin logado.
+    const { erro } = await exigirAdmin(req, clienteAdmin())
+    if (erro) return erro
+
     const body = await req.json()
     const { nome, email, senha, role } = body
 

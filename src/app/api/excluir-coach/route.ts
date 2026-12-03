@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
+import { exigirAdmin } from '@/lib/api-admin'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -7,10 +8,22 @@ const supabase = createClient(
 )
 
 export async function POST(req: NextRequest) {
+  // Só admin ou coordenadora logados desativam coach.
+  const { erro } = await exigirAdmin(req, supabase, ['admin', 'coordenadora'])
+  if (erro) return erro
+
   const { coach_id, user_id } = await req.json()
 
   if (!coach_id || !user_id) {
     return NextResponse.json({ error: 'Dados inválidos' }, { status: 400 })
+  }
+
+  // O login a bloquear tem que ser o do próprio coach: sem isso a rota
+  // serviria para banir qualquer conta (inclusive a de um admin).
+  const { data: coach } = await supabase
+    .from('coaches').select('user_id').eq('id', coach_id).maybeSingle()
+  if (!coach || coach.user_id !== user_id) {
+    return NextResponse.json({ error: 'Coach não encontrado' }, { status: 400 })
   }
 
   // 1. Desativa o coach (preserva histórico)
