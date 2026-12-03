@@ -178,6 +178,8 @@ const grupoRH = {
   children: [
     { label: 'Pessoas', href: '/admin/rh/pessoas' },
     { label: 'Documentos', href: '/admin/rh/documentos' },
+    { label: 'Contratos e saídas', href: '/admin/rh/contratos' },
+    { label: 'Remuneração', href: '/admin/rh/remuneracao' },
   ],
 }
 function comRH(itens: typeof nav) {

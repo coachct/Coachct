@@ -52,7 +52,7 @@ export async function carregarPessoas(supabase: SupabaseClient): Promise<{ pesso
     supabase.from('unidades').select('id, nome, tipo'),
     supabase.from('coaches').select('id, nome, cargo, ativo, data_inicio, data_saida').order('nome'),
     supabase.from('coach_unidades').select('coach_id, unidade_id, ativo'),
-    supabase.from('funcionarios').select('id, nome, cargo, tipo, unidade_id, data_admissao, ativo').order('nome'),
+    supabase.from('funcionarios').select('id, nome, cargo, tipo, unidade_id, data_admissao, data_desligamento, ativo').order('nome'),
   ])
   if (rUn.error || rCo.error || rCu.error || rFu.error) return { pessoas: [], erro: true }
 
@@ -94,7 +94,7 @@ export async function carregarPessoas(supabase: SupabaseClient): Promise<{ pesso
       casas: [u ? casaDaUnidade(u.tipo) : 'geral'],
       unidades: [u ? u.nome : 'Geral'],
       inicio: f.data_admissao,
-      saida: null,
+      saida: f.data_desligamento,
       ativo: !!f.ativo,
     })
   }
