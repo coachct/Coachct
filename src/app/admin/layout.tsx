@@ -1,15 +1,15 @@
 'use client'
 import SidebarLayout from '@/components/layout/SidebarLayout'
-import { Dumbbell, Footprints, Clock, Users, ShoppingCart, BarChart3, UserCog, BookOpen, Settings, MessageCircle, Instagram, Activity, Weight, Timer } from 'lucide-react'
+import { Dumbbell, Footprints, Clock, Users, ShoppingCart, BarChart3, UserCog, BookOpen, Settings, MessageCircle, Instagram, Activity, Weight, Timer, CalendarDays, Briefcase } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
 import { DONO_USER_ID } from '@/lib/dono'
+import { podeVerRH } from '@/lib/rh'
 const nav = [
   {
     label: 'Coach CT',
     icon: Dumbbell,
     children: [
       { label: 'Calendário Coach CT', href: '/admin/agenda' },
-      { label: 'Escala Coach CT',     href: '/admin/escala' },
       { label: 'Horários populares',  href: '/admin/horarios' },
       { label: 'Relatório Coach CT',  href: '/admin/relatorios/coach-ct' },
       { label: 'Crédito extra por aula', href: '/admin/relatorios/credito-extra' },
@@ -32,7 +32,6 @@ const nav = [
     children: [
       { label: 'Cadastrar Aulas',  href: '/admin/justclub' },
       { label: 'Calendário Club',  href: '/admin/justclub/calendario' },
-      { label: 'Escala Club',      href: '/admin/justclub/escala-club' },
       { label: 'Relatório Club',   href: '/admin/justclub/relatorio' },
       { label: 'Cancelamentos',    href: '/admin/cancelamentos' },
       { label: 'Reservas TotalPass', href: '/admin/justclub/reservas-totalpass' },
@@ -120,6 +119,16 @@ const nav = [
     ],
   },
   {
+    // Grade separada do RH (03/12/2026): as duas escalas saíram de Coach CT e
+    // JustClub e ficam juntas aqui. As telas são as mesmas.
+    label: 'Grade',
+    icon: CalendarDays,
+    children: [
+      { label: 'Escala Coach CT', href: '/admin/escala' },
+      { label: 'Escala Club',     href: '/admin/justclub/escala-club' },
+    ],
+  },
+  {
     label: 'Coaches',
     icon: UserCog,
     children: [
@@ -162,9 +171,22 @@ const itemDono = { label: 'Financeiro Coordenação', href: '/admin/acerto-ju' }
 const navComDono = nav.map(g =>
   g.label === 'Financeiro & Relatórios' ? { ...g, children: [...g.children, itemDono] } : g
 )
+// Grupo RH: só Ricardo e Ju (src/lib/rh.ts). Entra logo antes de "Grade".
+const grupoRH = {
+  label: 'RH',
+  icon: Briefcase,
+  children: [
+    { label: 'Pessoas', href: '/admin/rh/pessoas' },
+  ],
+}
+function comRH(itens: typeof nav) {
+  const i = itens.findIndex(g => g.label === 'Grade')
+  return [...itens.slice(0, i), grupoRH, ...itens.slice(i)]
+}
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { user } = useAuth()
-  const navItems = user?.id === DONO_USER_ID ? navComDono : nav
+  const base = user?.id === DONO_USER_ID ? navComDono : nav
+  const navItems = podeVerRH(user?.id) ? comRH(base) : base
   return (
     <SidebarLayout navItems={navItems}role="admin" rolesPermitidos={['admin', 'coordenadora']}>
       {children}
