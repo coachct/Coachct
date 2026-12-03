@@ -180,6 +180,7 @@ const grupoRH = {
     { label: 'Documentos', href: '/admin/rh/documentos' },
     { label: 'Contratos e saídas', href: '/admin/rh/contratos' },
     { label: 'Remuneração', href: '/admin/rh/remuneracao' },
+    { label: 'Folha da contabilidade', href: '/admin/rh/folha' },
   ],
 }
 function comRH(itens: typeof nav) {
