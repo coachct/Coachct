@@ -10,11 +10,11 @@ export type Formato = 'grupos_ab' | 'circuito' | 'todos'
 export type Estacao = 'corrida' | 'remo' | 'ski' | 'wall_ball' | 'sled' | 'funcional'
 export type ModoDupla = 'individual' | 'alternado' | 'juntos' | 'meta_dividida'
 
-// 3 faixas por número de reservas (Ricardo, 24/11). O treino da Faixa 2 também serve na Faixa 3.
+// 3 faixas por número de reservas (Ricardo, 24/11; limites 20/36/40 desde 03/12). O treino da Faixa 2 também serve na Faixa 3.
 export const FAIXAS: { n: number; alunos: string; curto: string }[] = [
   { n: 1, alunos: 'até 20 alunos', curto: 'até 20' },
-  { n: 2, alunos: '21 a 32 alunos', curto: '21 a 32' },
-  { n: 3, alunos: '33 a 40 alunos · 20 duplas', curto: '33 a 40' },
+  { n: 2, alunos: '21 a 36 alunos', curto: '21 a 36' },
+  { n: 3, alunos: '37 a 40 alunos · 20 duplas', curto: '37 a 40' },
 ]
 
 // Nas primeiras aulas, usar sempre a Faixa 3 (a que mais caracteriza o formato do treino).
@@ -356,8 +356,8 @@ export function resumo(t: Treino) {
   }
 }
 
-// Máximo de alunos de cada faixa (Faixa 1 até 20, 2 até 32, 3 até 40).
-export const MAX_ALUNOS_FAIXA: Record<number, number> = { 1: 20, 2: 32, 3: 40 }
+// Máximo de alunos de cada faixa (Faixa 1 até 20, 2 até 36, 3 até 40).
+export const MAX_ALUNOS_FAIXA: Record<number, number> = { 1: 20, 2: 36, 3: 40 }
 
 /**
  * Pontos do treino que o coach precisa conferir. O sistema não corrige nada sozinho:
@@ -416,7 +416,7 @@ export function inconsistencias(t: Treino): string[] {
 
 export function faixaDeAlunos(n: number) {
   if (n <= 20) return 1
-  if (n <= 32) return 2
+  if (n <= 36) return 2
   return 3
 }
 

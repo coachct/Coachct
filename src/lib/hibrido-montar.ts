@@ -77,7 +77,7 @@ const ESQUEMA = {
 const SISTEMA = `Você monta treinos híbridos (corrida na esteira + estações) da sala de Running da JustClub Vila Olímpia, a partir da descrição em texto livre escrita pelo coach (muitas vezes colada do Notes do celular). Devolva o treino no formato JSON pedido. Escreva tudo em português do Brasil.
 
 Regras fixas do sistema:
-- Faixas de ocupação: 1 = até 20 alunos; 2 = 21 a 32; 3 = 33 a 40 (20 duplas). Se o texto disser o número de alunos, a faixa sai dele; se não disser, use a faixa selecionada na tela.
+- Faixas de ocupação: 1 = até 20 alunos; 2 = 21 a 36; 3 = 37 a 40 (20 duplas). Se o texto disser o número de alunos, a faixa sai dele; se não disser, use a faixa selecionada na tela.
 - Estações possíveis: corrida (esteira), remo, ski (SkiErg), wall_ball, sled, funcional. Funcional pode aparecer várias vezes no mesmo bloco, com rotulo "Funcional A", "Funcional B"…; nas outras estações deixe rotulo vazio.
 - Esteira: no máximo 10 alunos correndo ao mesmo tempo, ou 20 em dupla (corrida_em_dupla = true). alunos_corrida = quantos alunos estão na esteira em cada etapa.
 - A aula tem abertura (aquecimento + explicação e arrumação) e depois os blocos. Não existe volta à calma: a aula termina no último bloco.
