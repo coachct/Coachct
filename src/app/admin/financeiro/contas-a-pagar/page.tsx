@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import { useAuth } from '@/hooks/useAuth'
 import {
@@ -12,6 +12,8 @@ import {
   Loader2,
   CheckCircle2,
   RotateCcw,
+  ScanLine,
+  Paperclip,
 } from 'lucide-react'
 
 const supabase = createClient()
@@ -34,6 +36,7 @@ type Despesa = {
   forma_pagamento: string | null
   origem: 'manual' | 'recorrente' | 'coach'
   observacao: string | null
+  anexo_url: string | null
 }
 
 const MESES = [
@@ -142,6 +145,11 @@ export default function ContasAPagarPage() {
   const [mPagoEm, setMPagoEm] = useState(hoje)
   const [mSalvando, setMSalvando] = useState(false)
   const [mErro, setMErro] = useState<string | null>(null)
+  // ---- boleto/conta por foto: o arquivo lido preenche a despesa e fica anexado ----
+  const [mAnexo, setMAnexo] = useState<string | null>(null)
+  const [mLeitura, setMLeitura] = useState<string | null>(null)
+  const [lendoBoleto, setLendoBoleto] = useState(false)
+  const boletoRef = useRef<HTMLInputElement>(null)
 
   async function carregar() {
     setCarregando(true)
@@ -360,6 +368,8 @@ export default function ContasAPagarPage() {
     setMPago(false)
     setMPagoEm(hoje)
     setMErro(null)
+    setMAnexo(null)
+    setMLeitura(null)
     setModalAberto(true)
   }
 
@@ -379,13 +389,101 @@ export default function ContasAPagarPage() {
     setMPago(d.pago)
     setMPagoEm(d.pago_em || hoje)
     setMErro(null)
+    setMAnexo(d.anexo_url || null)
+    setMLeitura(null)
     setModalAberto(true)
   }
 
-  function fecharModal() {
+  function fecharModal(salvou?: any) {
     if (mSalvando) return
+    // Leitura descartada: o arquivo não fica guardado sem despesa.
+    if (salvou !== true && !editando && mAnexo) {
+      const descartado = mAnexo
+      tokenAtual().then((t) =>
+        fetch(`/api/admin/financeiro/boleto?path=${encodeURIComponent(descartado)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${t}` } }).catch(() => {})
+      )
+    }
     setModalAberto(false)
     setEditando(null)
+    setMAnexo(null)
+    setMLeitura(null)
+  }
+
+  async function tokenAtual(): Promise<string> {
+    const { data } = await supabase.auth.getSession()
+    return data.session?.access_token || ''
+  }
+
+  // Foto de celular passa fácil de 4 MB: reduz antes de enviar (PDF vai como está).
+  async function reduzirImagem(file: File): Promise<File> {
+    if (!file.type.startsWith('image/')) return file
+    try {
+      const img = await createImageBitmap(file)
+      const escala = Math.min(1, 2000 / Math.max(img.width, img.height))
+      if (escala === 1 && file.size < 1.5 * 1024 * 1024) return file
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.round(img.width * escala)
+      canvas.height = Math.round(img.height * escala)
+      canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height)
+      const blob: Blob | null = await new Promise((ok) => canvas.toBlob(ok, 'image/jpeg', 0.85))
+      if (!blob) return file
+      return new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' })
+    } catch {
+      return file
+    }
+  }
+
+  async function lerBoleto(original: File | null) {
+    if (!original || lendoBoleto) return
+    setErro(null)
+    setLendoBoleto(true)
+    try {
+      const file = await reduzirImagem(original)
+      const fd = new FormData()
+      fd.append('file', file)
+      const r = await fetch('/api/admin/financeiro/boleto', {
+        method: 'POST', headers: { Authorization: `Bearer ${await tokenAtual()}` }, body: fd,
+      })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(j.error || 'Não foi possível ler o arquivo.')
+
+      abrirNova()
+      setMAnexo(j.path)
+      setMForma('Boleto')
+      if (!j.lido) { setMLeitura(j.aviso || 'Não foi possível ler o arquivo. Preencha à mão.'); return }
+
+      const d = j.dados || {}
+      const avisos: string[] = []
+      if (d.descricao) setMDescricao(d.descricao)
+      if (d.valor) setMValor(String(d.valor.toFixed(2)).replace('.', ',')); else avisos.push('Não consegui ler o valor.')
+      if (d.vencimento) {
+        setMVencimento(d.vencimento)
+        const [y, m] = d.vencimento.split('-')
+        setMAno(Number(y)); setMMes(Number(m))
+      } else avisos.push('Não consegui ler o vencimento.')
+      if (d.fornecedor_id) setMFornecedor(d.fornecedor_id)
+      else if (d.beneficiario) avisos.push(`Fornecedor "${d.beneficiario}" não está no cadastro.`)
+      if (d.categoria_id) setMCategoria(d.categoria_id)
+      if (d.linha_digitavel) setMObservacao(`Linha digitável: ${d.linha_digitavel}`)
+      if (d.observacao) avisos.push(d.observacao)
+      if (d.valor && d.vencimento) {
+        const igual = despesas.find((x) => x.vencimento === d.vencimento && Math.abs(Number(x.valor) - d.valor) < 0.005)
+        if (igual) avisos.push(`Atenção: já existe uma despesa com este valor e vencimento ("${igual.descricao}").`)
+      }
+      setMLeitura(['Lido do arquivo. Confira os dados e escolha a unidade antes de salvar.', ...avisos].join(' '))
+    } catch (e: any) {
+      setErro(e?.message || 'Não foi possível ler o arquivo.')
+    } finally {
+      setLendoBoleto(false)
+      if (boletoRef.current) boletoRef.current.value = ''
+    }
+  }
+
+  async function abrirAnexo(path: string) {
+    const r = await fetch(`/api/admin/financeiro/boleto?path=${encodeURIComponent(path)}`, { headers: { Authorization: `Bearer ${await tokenAtual()}` } })
+    const j = await r.json().catch(() => ({}))
+    if (r.ok && j.url) window.open(j.url, '_blank', 'noopener')
+    else setMErro('Não foi possível abrir o arquivo.')
   }
 
   async function salvarModal() {
@@ -426,7 +524,7 @@ export default function ContasAPagarPage() {
     } else {
       res = await supabase
         .from('despesas')
-        .insert({ ...payload, origem: 'manual', criado_por: user?.id ?? null })
+        .insert({ ...payload, origem: 'manual', criado_por: user?.id ?? null, ...(mAnexo ? { anexo_url: mAnexo } : {}) })
     }
 
     if (res.error) {
@@ -436,7 +534,7 @@ export default function ContasAPagarPage() {
     }
 
     setMSalvando(false)
-    fecharModal()
+    fecharModal(true)
     carregar()
   }
 
@@ -495,13 +593,30 @@ export default function ContasAPagarPage() {
             </div>
           </div>
 
-          <button
-            onClick={abrirNova}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#ff2d9b] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#e0277f]"
-          >
-            <Plus size={18} />
-            Nova despesa
-          </button>
+          <div className="flex items-center gap-2">
+            <input
+              ref={boletoRef}
+              type="file"
+              accept="application/pdf,image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={(e) => lerBoleto(e.target.files?.[0] || null)}
+            />
+            <button
+              onClick={() => boletoRef.current?.click()}
+              disabled={lendoBoleto}
+              className="inline-flex items-center gap-2 rounded-xl border border-[#ff2d9b] bg-white px-4 py-2.5 text-sm font-semibold text-[#ff2d9b] transition hover:bg-[#ff2d9b]/5 disabled:opacity-60"
+            >
+              {lendoBoleto ? <Loader2 size={18} className="animate-spin" /> : <ScanLine size={18} />}
+              {lendoBoleto ? 'Lendo…' : 'Ler boleto ou conta'}
+            </button>
+            <button
+              onClick={abrirNova}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#ff2d9b] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#e0277f]"
+            >
+              <Plus size={18} />
+              Nova despesa
+            </button>
+          </div>
         </div>
 
         {erro && (
@@ -1022,6 +1137,22 @@ export default function ContasAPagarPage() {
                 <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700">
                   {mErro}
                 </div>
+              )}
+
+              {mLeitura && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
+                  {mLeitura}
+                </div>
+              )}
+
+              {mAnexo && (
+                <button
+                  type="button"
+                  onClick={() => abrirAnexo(mAnexo)}
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-[#ff2d9b] hover:underline"
+                >
+                  <Paperclip size={14} /> Abrir arquivo anexado
+                </button>
               )}
 
               <div>
