@@ -10,7 +10,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { createClient } from '@/lib/supabase'
 import { podeVerRH } from '@/lib/rh'
 import { carregarPessoas, fmtData, TIPO_LABEL, TIPO_COR, type Pessoa, type Tipo } from '@/lib/rh-pessoas'
-import { FolderOpen, Link2, Check, Minus, ChevronDown, ChevronUp, Upload, Trash2, Eye, Loader2 } from 'lucide-react'
+import { FolderOpen, Link2, Check, Minus, ChevronDown, ChevronUp, Upload, Trash2, Eye, Loader2, PenLine } from 'lucide-react'
 
 const supabase = createClient()
 
@@ -21,8 +21,12 @@ type Doc = {
   tipo: string
   arquivo_nome: string
   origem: 'link' | 'equipe'
+  gerado_de: string | null
   criado_em: string
 }
+type Assinatura = { documento_id: string; papel: 'empresa' | 'supervisora'; nome: string; assinado_em: string }
+type MeusDados = { nome: string; cpf: string; empresa_nome: string | null; empresa_cnpj: string | null }
+const PAPEL_LABEL: Record<string, string> = { empresa: 'empresa', supervisora: 'supervisora' }
 type Convite = { base: string; pessoa_id: string; token: string; expira_em: string }
 
 const EXIGIDOS = [
@@ -58,9 +62,21 @@ export default function RhDocumentosPage() {
   const [upTipo, setUpTipo] = useState('termo_assinado')
   const [ocupado, setOcupado] = useState(false)
 
-  async function api(metodo: 'GET' | 'POST', dados?: Record<string, any>) {
+  // ---- assinatura ----
+  const [assinaturas, setAssinaturas] = useState<Assinatura[]>([])
+  const [meuPapel, setMeuPapel] = useState<'empresa' | 'supervisora' | null>(null)
+  const [assinando, setAssinando] = useState<Doc | null>(null)
+  const [aNome, setANome] = useState('')
+  const [aCpf, setACpf] = useState('')
+  const [aEmpresa, setAEmpresa] = useState('')
+  const [aCnpj, setACnpj] = useState('')
+  const [aAceite, setAAceite] = useState(false)
+  const [aErro, setAErro] = useState<string | null>(null)
+  const [aSalvando, setASalvando] = useState(false)
+
+  async function api(metodo: 'GET' | 'POST', dados?: Record<string, any>, rota = '/api/rh/documentos') {
     const { data } = await supabase.auth.getSession()
-    const r = await fetch('/api/rh/documentos', {
+    const r = await fetch(rota, {
       method: metodo,
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session?.access_token || ''}` },
       body: dados ? JSON.stringify(dados) : undefined,
@@ -74,6 +90,43 @@ export default function RhDocumentosPage() {
     const j = await api('GET')
     setDocs(j.documentos || [])
     setConvites(j.convites || [])
+    setAssinaturas(j.assinaturas || [])
+  }
+
+  async function abrirAssinatura(d: Doc) {
+    setErro(null)
+    setAErro(null)
+    setAAceite(false)
+    try {
+      const j = await api('POST', { acao: 'meus_dados' }, '/api/rh/assinar')
+      const m: MeusDados | null = j.dados
+      setANome(m?.nome || '')
+      setACpf(m?.cpf || '')
+      setAEmpresa(m?.empresa_nome || '')
+      setACnpj(m?.empresa_cnpj || '')
+      setAssinando(d)
+    } catch (e: any) {
+      setErro(e?.message || 'Não foi possível abrir a assinatura.')
+    }
+  }
+
+  async function confirmarAssinatura() {
+    if (!assinando) return
+    setAErro(null)
+    setASalvando(true)
+    try {
+      const j = await api('POST', {
+        acao: 'assinar', id: assinando.id, nome: aNome, cpf: aCpf, empresa_nome: aEmpresa, empresa_cnpj: aCnpj,
+      }, '/api/rh/assinar')
+      setAssinando(null)
+      await carregarDocs()
+      mostrarAviso(j.gerou
+        ? 'Assinado. O termo assinado já está disponível no link do estagiário.'
+        : 'Assinatura registrada. O termo assinado é gerado quando a empresa assinar.')
+    } catch (e: any) {
+      setAErro(e?.message || 'Não foi possível assinar.')
+    }
+    setASalvando(false)
   }
 
   async function carregar() {
@@ -84,6 +137,8 @@ export default function RhDocumentosPage() {
       if (r.erro) throw new Error('Não foi possível carregar a equipe.')
       setPessoas(r.pessoas)
       await carregarDocs()
+      const j = await api('POST', { acao: 'meus_dados' }, '/api/rh/assinar')
+      setMeuPapel(j.papel || null)
     } catch (e: any) {
       setErro(e?.message || 'Não foi possível carregar.')
     }
@@ -307,14 +362,27 @@ export default function RhDocumentosPage() {
                                 <div className="mb-3 text-sm text-gray-500">Nenhum arquivo ainda.</div>
                               ) : (
                                 <div className="mb-3 space-y-2">
-                                  {lista.map((d) => (
+                                  {lista.map((d) => {
+                                    const ass = assinaturas.filter((a) => a.documento_id === d.id)
+                                    const possoAssinar = d.tipo === 'termo_compromisso' && !!meuPapel && !ass.some((a) => a.papel === meuPapel)
+                                    return (
                                     <div key={d.id} className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white px-3 py-2">
                                       <div className="min-w-0 flex-1">
                                         <div className="text-sm font-medium text-gray-900">{TIPO_DOC_LABEL[d.tipo] || d.tipo}</div>
                                         <div className="truncate text-xs text-gray-500">
-                                          {d.arquivo_nome} · {fmtData(d.criado_em)} · {d.origem === 'link' ? 'enviado pelo link' : 'guardado pela equipe'}
+                                          {d.arquivo_nome} · {fmtData(d.criado_em)} · {d.gerado_de ? 'assinado no sistema' : d.origem === 'link' ? 'enviado pelo link' : 'guardado pela equipe'}
                                         </div>
+                                        {ass.map((a) => (
+                                          <div key={a.papel} className="text-xs font-medium text-green-700">
+                                            Assinado pela {PAPEL_LABEL[a.papel]}: {a.nome} em {fmtData(a.assinado_em)}
+                                          </div>
+                                        ))}
                                       </div>
+                                      {possoAssinar && (
+                                        <button onClick={() => abrirAssinatura(d)} className="inline-flex items-center gap-1 rounded-lg bg-[#ff2d9b] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#e0277f]">
+                                          <PenLine size={14} /> Assinar
+                                        </button>
+                                      )}
                                       <button onClick={() => abrir(d)} className="inline-flex items-center gap-1 text-xs font-semibold text-[#ff2d9b] hover:underline">
                                         <Eye size={14} /> Abrir
                                       </button>
@@ -322,7 +390,8 @@ export default function RhDocumentosPage() {
                                         <Trash2 size={14} /> Apagar
                                       </button>
                                     </div>
-                                  ))}
+                                    )
+                                  })}
                                 </div>
                               )}
                               <div className="flex flex-wrap items-center gap-2">
@@ -358,6 +427,60 @@ export default function RhDocumentosPage() {
           )}
         </div>
       </div>
+
+      {assinando && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6">
+            <h2 className="text-base font-bold text-gray-900">
+              Assinar como {meuPapel === 'empresa' ? 'empresa' : 'supervisora'}
+            </h2>
+            <p className="mt-1 break-all text-sm text-gray-500">{assinando.arquivo_nome}</p>
+
+            <div className="mt-4 space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-gray-500">Nome completo</label>
+                <input value={aNome} onChange={(e) => setANome(e.target.value)} className={`${selectCls} w-full`} />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-gray-500">CPF</label>
+                <input value={aCpf} onChange={(e) => setACpf(e.target.value)} inputMode="numeric" className={`${selectCls} w-full`} />
+              </div>
+              {meuPapel === 'empresa' && (
+                <>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-gray-500">Razão social da empresa</label>
+                    <input value={aEmpresa} onChange={(e) => setAEmpresa(e.target.value)} className={`${selectCls} w-full`} />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-gray-500">CNPJ</label>
+                    <input value={aCnpj} onChange={(e) => setACnpj(e.target.value)} inputMode="numeric" className={`${selectCls} w-full`} />
+                  </div>
+                </>
+              )}
+              <label className="flex items-start gap-2 text-sm text-gray-700">
+                <input type="checkbox" checked={aAceite} onChange={(e) => setAAceite(e.target.checked)} className="mt-1" />
+                <span>Li o documento e assino eletronicamente. Meu nome, CPF, data, hora e IP ficam registrados no PDF.</span>
+              </label>
+            </div>
+
+            {aErro && <div className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{aErro}</div>}
+
+            <div className="mt-5 flex justify-end gap-2">
+              <button onClick={() => setAssinando(null)} disabled={aSalvando} className="rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700">
+                Cancelar
+              </button>
+              <button
+                onClick={confirmarAssinatura}
+                disabled={!aAceite || aSalvando}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#ff2d9b] px-4 py-2 text-sm font-semibold text-white hover:bg-[#e0277f] disabled:opacity-50"
+              >
+                {aSalvando ? <Loader2 size={16} className="animate-spin" /> : <PenLine size={16} />}
+                {aSalvando ? 'Assinando…' : 'Assinar'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

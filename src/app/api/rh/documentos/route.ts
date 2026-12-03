@@ -21,10 +21,10 @@ const VALIDADE_LINK_DIAS = 30
 export async function GET(req: NextRequest) {
   const { erro, supabase } = await exigirRH(req)
   if (erro) return erro
-  const [docs, convites] = await Promise.all([
+  const [docs, convites, assin] = await Promise.all([
     supabase
       .from('rh_documentos')
-      .select('id, base, pessoa_id, tipo, arquivo_nome, origem, criado_em')
+      .select('id, base, pessoa_id, tipo, arquivo_nome, mime, origem, gerado_de, criado_em')
       .order('criado_em', { ascending: false })
       .limit(5000),
     supabase
@@ -32,9 +32,10 @@ export async function GET(req: NextRequest) {
       .select('base, pessoa_id, token, expira_em')
       .eq('revogado', false)
       .gt('expira_em', new Date().toISOString()),
+    supabase.from('rh_assinaturas').select('documento_id, papel, nome, assinado_em').limit(5000),
   ])
-  if (docs.error || convites.error) return NextResponse.json({ error: 'Erro ao carregar' }, { status: 500 })
-  return NextResponse.json({ documentos: docs.data, convites: convites.data })
+  if (docs.error || convites.error || assin.error) return NextResponse.json({ error: 'Erro ao carregar' }, { status: 500 })
+  return NextResponse.json({ documentos: docs.data, convites: convites.data, assinaturas: assin.data })
 }
 
 export async function POST(req: NextRequest) {
