@@ -177,6 +177,7 @@ const grupoRH = {
   icon: Briefcase,
   children: [
     { label: 'Pessoas', href: '/admin/rh/pessoas' },
+    { label: 'Documentos', href: '/admin/rh/documentos' },
   ],
 }
 function comRH(itens: typeof nav) {
