@@ -15,8 +15,6 @@ import SiteHeader from '@/components/SiteHeader'
 import ModalTelefone from '@/components/ModalTelefone'
 import CompraCreditoExtra, { type CreditoExtraStatus } from '@/components/CompraCreditoExtra'
 import AppProCard from '@/components/AppProCard'
-import ModalPlanoParceiro from '@/components/ModalPlanoParceiro'
-import { appDoTipoCredito, appsComPlanoInformado, gravarPlanoParceiro, type AppParceiro } from '@/lib/plano-parceiro'
 
 const ACCENT  = '#ff2d9b'
 const CYAN    = '#00e5ff'
@@ -254,10 +252,6 @@ export default function AgendarPage() {
   const [jaUsouParceiro, setJaUsouParceiro] = useState(false)
   const [modalCertParceiro, setModalCertParceiro] = useState(false)
   const [aceiteCertParceiro, setAceiteCertParceiro] = useState(false)
-  // Plano que o cliente tem no app parceiro (os apps não repassam): pergunta uma vez
-  // por app, na reserva. null = não carregou/consulta falhou → não pergunta (nunca trava a reserva).
-  const [appsPlanoInformado, setAppsPlanoInformado] = useState<AppParceiro[] | null>(null)
-  const [modalPlanoParceiro, setModalPlanoParceiro] = useState<AppParceiro | null>(null)
   // Termo de Adesão Wellhub/TotalPass (multa de no-show R$99): obrigatório pra
   // reservar ou entrar na fila com crédito de parceiro. Quem não tem aceite
   // gravado em termos_aceites assina aqui antes de seguir.
@@ -344,7 +338,6 @@ export default function AgendarPage() {
       setJaUsouParceiro((countParceiro || 0) > 0)
       const { count: countTermo } = await supabase.from('termos_aceites').select('id', { count: 'exact', head: true }).eq('cliente_id', data.id).ilike('texto_contrato', '%R$ 99,00%')
       setTermoCtAssinado((countTermo || 0) > 0)
-      setAppsPlanoInformado(await appsComPlanoInformado(supabase, data.id))
       setNotifFila('email')
     }
   }
@@ -676,17 +669,7 @@ export default function AgendarPage() {
     setAcaoAposTermo(null)
     seguir()
   }
-  // Cliente marcou o plano do app: grava e segue a reserva. Se a gravação falhar,
-  // a reserva segue do mesmo jeito (pergunta de novo na próxima).
-  async function confirmarPlanoParceiro(plano: string) {
-    const app = modalPlanoParceiro
-    if (!app || !cliente) return
-    const ok = await gravarPlanoParceiro(supabase, { clienteId: cliente.id, app, plano, origem: 'reserva_ct', unidadeId: unidadeAtiva?.id })
-    if (ok) setAppsPlanoInformado(prev => [...(prev || []), app])
-    setModalPlanoParceiro(null)
-    handleConfirmarReserva(true, true, true)
-  }
-  function handleConfirmarReserva(avisoFaltasRespondido = false, termoOk = false, planoOk = false) {
+  function handleConfirmarReserva(avisoFaltasRespondido = false, termoOk = false) {
     if (!avisoFaltasRespondido && cliente && CLIENTES_AVISO_FALTAS.includes(cliente.id)) {
       setModalAvisoFaltas(true)
       return
@@ -698,11 +681,6 @@ export default function AgendarPage() {
     const ehParceiro = tipoCredito.startsWith('wellhub_') || tipoCredito.startsWith('totalpass_')
     if (ehParceiro && !termoOk && !termoCtAssinado) {
       pedirTermoCt(tipoCredito, () => handleConfirmarReserva(true, true))
-      return
-    }
-    const appParceiro = appDoTipoCredito(tipoCredito)
-    if (appParceiro && !planoOk && appsPlanoInformado && !appsPlanoInformado.includes(appParceiro)) {
-      setModalPlanoParceiro(appParceiro)
       return
     }
     if (ehParceiro && !jaUsouParceiro) {
@@ -1449,10 +1427,6 @@ export default function AgendarPage() {
             </div>
           </div>
         </div>
-      )}
-
-      {modalPlanoParceiro && (
-        <ModalPlanoParceiro app={modalPlanoParceiro} onConfirmar={confirmarPlanoParceiro} onVoltar={() => setModalPlanoParceiro(null)} />
       )}
 
       {modalCertParceiro && (

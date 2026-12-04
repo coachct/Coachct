@@ -87,7 +87,10 @@ export default function MeusPlanosPage() {
 
   // App do plano aberto no modal, quando o cliente ainda não informou o plano dele nesse app
   const appDoModal: AppParceiro | null = modalPlano?.tipo === 'wellhub' || modalPlano?.tipo === 'totalpass' ? modalPlano.tipo : null
-  const pedePlanoParceiro = !!appDoModal && !!appsPlanoInformado && !appsPlanoInformado.includes(appDoModal)
+  // Só nas unidades Club por enquanto: ativação do Coach CT (Just CT) não pergunta.
+  const UNIDADE_COACH_CT = 'c28bf4bb-56f8-44ff-818a-c7836e58bcef'
+  const pedePlanoParceiro = !!appDoModal && modalPlano?.unidade_id !== UNIDADE_COACH_CT
+    && !!appsPlanoInformado && !appsPlanoInformado.includes(appDoModal)
 
   async function ativarPlano() {
     if (!aceiteCheck) { setErroAtivacao('Você precisa aceitar os termos para continuar.'); return }
