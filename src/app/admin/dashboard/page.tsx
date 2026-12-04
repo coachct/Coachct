@@ -152,6 +152,9 @@ export default function AdminDashboard() {
 
   return (
     <div>
+      {/* Tarefas e pendências urgentes do RH — sempre no topo (só Ricardo e Ju) */}
+      <CardTarefas />
+
       {/* Atalhos das rotinas do dia — no topo, antes do dashboard da unidade */}
       <AcoesRapidas />
 
@@ -179,9 +182,6 @@ export default function AdminDashboard() {
           </div>
         )}
       </div>
-
-      {/* Tarefas e pendências urgentes do RH — só Ricardo e Ju */}
-      <CardTarefas />
 
       {/* Horários do CT com mais clientes que coaches — some sozinho se não tiver nenhum */}
       <CardExcessoCoachCT />
