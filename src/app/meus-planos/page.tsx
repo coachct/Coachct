@@ -6,6 +6,8 @@ import { createClient } from '@/lib/supabase'
 import { dashboardDoRole } from '@/lib/auth-redirect'
 import SiteHeader from '@/components/SiteHeader'
 import { TEXTO_TERMO_WELLHUB_TOTALPASS, VERSAO_TERMO_WELLHUB_TOTALPASS } from '@/lib/contratos/termo-wellhub-totalpass'
+import { OpcoesPlanoParceiro } from '@/components/ModalPlanoParceiro'
+import { appsComPlanoInformado, gravarPlanoParceiro, NOME_APP_PARCEIRO, type AppParceiro } from '@/lib/plano-parceiro'
 
 const ACCENT = '#ff2d9b'
 const VERDE = '#2ddd8b'
@@ -33,6 +35,10 @@ export default function MeusPlanosPage() {
   const [ativando, setAtivando] = useState(false)
   const [erroAtivacao, setErroAtivacao] = useState('')
   const [planoAtivadoSucesso, setPlanoAtivadoSucesso] = useState<any>(null)
+  // Plano que o cliente tem no app parceiro (os apps não repassam): pede na ativação,
+  // uma vez por app. null = consulta falhou → não pede (nunca trava a ativação).
+  const [appsPlanoInformado, setAppsPlanoInformado] = useState<AppParceiro[] | null>(null)
+  const [planoParceiroSel, setPlanoParceiroSel] = useState('')
 
   const agora = new Date()
   const mesAtual = agora.getMonth() + 1
@@ -62,6 +68,7 @@ export default function MeusPlanosPage() {
       ])
       setPlanosDisponiveis(planos || [])
       setClientePlanos(cliPlanos || [])
+      setAppsPlanoInformado(await appsComPlanoInformado(supabase, cli.id))
     }
     setLoadingData(false)
   }
@@ -73,13 +80,19 @@ export default function MeusPlanosPage() {
   function abrirModalPlano(plano: any) {
     setModalPlano(plano)
     setAceiteCheck(false)
+    setPlanoParceiroSel('')
     setErroAtivacao('')
     setPlanoAtivadoSucesso(null)
   }
 
+  // App do plano aberto no modal, quando o cliente ainda não informou o plano dele nesse app
+  const appDoModal: AppParceiro | null = modalPlano?.tipo === 'wellhub' || modalPlano?.tipo === 'totalpass' ? modalPlano.tipo : null
+  const pedePlanoParceiro = !!appDoModal && !!appsPlanoInformado && !appsPlanoInformado.includes(appDoModal)
+
   async function ativarPlano() {
     if (!aceiteCheck) { setErroAtivacao('Você precisa aceitar os termos para continuar.'); return }
     if (!modalPlano || !cliente) return
+    if (pedePlanoParceiro && !planoParceiroSel) { setErroAtivacao('Marque qual é o seu plano no app para continuar.'); return }
 
     setAtivando(true)
     setErroAtivacao('')
@@ -139,6 +152,12 @@ export default function MeusPlanosPage() {
         await supabase.rpc('gerar_creditos_cliente_ativacao', { p_cliente_id: cliente.id, p_mes: mesProximo, p_ano: anoProximo })
       }
 
+      // Plano que o cliente declarou ter no app. Falha aqui não desfaz nem trava a
+      // ativação: a pergunta volta na primeira reserva.
+      if (pedePlanoParceiro && appDoModal && planoParceiroSel) {
+        await gravarPlanoParceiro(supabase, { clienteId: cliente.id, app: appDoModal, plano: planoParceiroSel, origem: 'ativacao', unidadeId: modalPlano.unidade_id })
+      }
+
       // 5. Guarda info do plano ativado para mostrar tela de sucesso
       setPlanoAtivadoSucesso({
         nome: modalPlano.nome,
@@ -183,7 +202,7 @@ export default function MeusPlanosPage() {
   const planosWellhub = planosDisponiveis.filter(p => p.tipo === 'wellhub')
   const planosTotalPass = planosDisponiveis.filter(p => p.tipo === 'totalpass')
 
-  const podeAtivar = aceiteCheck
+  const podeAtivar = aceiteCheck && (!pedePlanoParceiro || !!planoParceiroSel)
 
   // Verifica se cliente já tem cartão (vai influenciar o CTA da tela de sucesso)
   const jaTemCartao = !!cliente?.pagarme_card_id
@@ -317,6 +336,12 @@ export default function MeusPlanosPage() {
             </div>
 
             <div style={{ padding: '1rem 1.5rem', borderTop: '1px solid #222' }}>
+              {pedePlanoParceiro && appDoModal && (
+                <div style={{ marginBottom: '1rem' }}>
+                  <div style={{ fontSize: 13, color: '#fff', fontWeight: 600, marginBottom: 8 }}>Qual é o seu plano {NOME_APP_PARCEIRO[appDoModal]}?</div>
+                  <OpcoesPlanoParceiro app={appDoModal} valor={planoParceiroSel} onChange={(p) => { setPlanoParceiroSel(p); setErroAtivacao('') }} />
+                </div>
+              )}
               <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem', cursor: 'pointer', marginBottom: '1rem' }}>
                 <input type="checkbox" checked={aceiteCheck} onChange={e => setAceiteCheck(e.target.checked)} style={{ marginTop: 3, accentColor: ACCENT, width: 16, height: 16, flexShrink: 0 }} />
                 <span style={{ fontSize: 13, color: '#aaa', lineHeight: 1.5 }}>Li e aceito integralmente o Termo de Adesão Just CT — Wellhub / TotalPass, incluindo as regras de agendamento, cancelamento, multa por no-show e conduta nas dependências da academia.</span>

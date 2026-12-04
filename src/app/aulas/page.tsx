@@ -15,6 +15,8 @@ import { aulaEncerrada, aulaJaComecou, dataHojeSP, hojeSP, filaEncerrada } from 
 import { PINHEIROS_ID, pinheirosNoSite } from '@/lib/pinheiros'
 import AvisoCancelamento from '@/components/AvisoCancelamento'
 import { mensagemTravaApp, MSG_PREFERENCIA_FREQUENTES } from '@/lib/utils'
+import ModalPlanoParceiro from '@/components/ModalPlanoParceiro'
+import { appDoTipoCredito, appsComPlanoInformado, gravarPlanoParceiro, type AppParceiro } from '@/lib/plano-parceiro'
 
 function useIsMobile() {
   const [isMobile, setIsMobile] = useState(true)
@@ -227,6 +229,10 @@ function AulasPageInner() {
   const [modalTermoClub, setModalTermoClub] = useState(false)
   const [acaoAposTermo, setAcaoAposTermo] = useState<(() => void) | null>(null)
   const [modalCertParceiro,  setModalCertParceiro]  = useState(false)
+  // Plano que o cliente tem no app parceiro (os apps não repassam): pergunta uma vez
+  // por app, na reserva. null = não carregou/consulta falhou → não pergunta (nunca trava a reserva).
+  const [appsPlanoInformado, setAppsPlanoInformado] = useState<AppParceiro[] | null>(null)
+  const [modalPlanoParceiro, setModalPlanoParceiro] = useState<AppParceiro | null>(null)
   const [aceiteCertParceiro, setAceiteCertParceiro] = useState(false)
   // Enquete de horário: chaves que este cliente já respondeu + opção marcada no modal aberto
   const [enqueteFeitas, setEnqueteFeitas] = useState<string[]>([])
@@ -371,6 +377,8 @@ function AulasPageInner() {
         .select('id', { count: 'exact', head: true })
         .eq('cliente_id', data.id).ilike('texto_contrato', '%49,90%')
       setTermoClubAssinado((countTermo || 0) > 0)
+      // Conta ClassPass agenda por terceiros: não tem plano próprio pra informar
+      if (!data.is_classpass) appsComPlanoInformado(supabase, data.id).then(setAppsPlanoInformado)
       // Enquetes que este cliente já respondeu (não pergunta de novo)
       const { data: enq } = await supabase.from('enquete_respostas').select('enquete').eq('cliente_id', data.id)
       setEnqueteFeitas((enq || []).map((e: any) => e.enquete))
@@ -548,7 +556,17 @@ function AulasPageInner() {
   }
   // Gate da 1ª reserva com crédito de parceiro: certifica o tier mínimo (Wellhub Gold+ / TotalPass TP3+)
   // antes de gravar. Se ainda falta o email do Wellhub, deixa o confirmarReserva cobrar isso primeiro.
-  function handleConfirmarReserva(termoOk: boolean = false) {
+  // Cliente marcou o plano do app: grava e segue a reserva. Se a gravação falhar,
+  // a reserva segue do mesmo jeito (pergunta de novo na próxima).
+  async function confirmarPlanoParceiro(plano: string) {
+    const app = modalPlanoParceiro
+    if (!app || !cliente) return
+    const ok = await gravarPlanoParceiro(supabase, { clienteId: cliente.id, app, plano, origem: 'reserva_club', unidadeId })
+    if (ok) setAppsPlanoInformado(prev => [...(prev || []), app])
+    setModalPlanoParceiro(null)
+    handleConfirmarReserva(true, true)
+  }
+  function handleConfirmarReserva(termoOk: boolean = false, planoOk: boolean = false) {
     // Enquete é obrigatória (só aparece uma vez por cliente, e "Tanto faz" é saída válida).
     // Barra aqui também pra não abrir o modal de certificação e só depois reclamar.
     if (enqueteAtiva && !enqueteOpcao) { setErroModal('Escolha uma opção na pergunta acima para continuar.'); return }
@@ -557,6 +575,10 @@ function AulasPageInner() {
       && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(wellhubEmailInput.trim())
     if (ehParceiro && !termoOk && !termoClubAssinado && !faltaEmailWellhub) {
       setAcaoAposTermo(() => () => handleConfirmarReserva(true)); setModalTermoClub(true); return
+    }
+    const appParceiro = appDoTipoCredito(tipoCredito)
+    if (appParceiro && !planoOk && !faltaEmailWellhub && appsPlanoInformado && !appsPlanoInformado.includes(appParceiro)) {
+      setModalPlanoParceiro(appParceiro); return
     }
     if (ehParceiro && !jaUsouParceiroClub && !faltaEmailWellhub) {
       setAceiteCertParceiro(false); setModalCertParceiro(true); return
@@ -1291,6 +1313,10 @@ function AulasPageInner() {
             </div>
           </div>
         </div>
+      )}
+
+      {modalPlanoParceiro && (
+        <ModalPlanoParceiro app={modalPlanoParceiro} onConfirmar={confirmarPlanoParceiro} onVoltar={() => setModalPlanoParceiro(null)} />
       )}
 
       {modalCertParceiro && (
