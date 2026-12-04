@@ -228,6 +228,37 @@ export function semInventarVerificacao(texto: string): string {
   return limpo.length >= 12 ? limpo : FALLBACK_EQUIPE
 }
 
+// TRAVA DETERMINÍSTICA: o bot OFERECE "transferir o crédito pra outro dia" / "transferir a sessão"
+// — funcionalidade que NÃO EXISTE — e ainda ESCALA pra equipe "analisar" (caso real 04/12: Camila
+// perdeu o horário, o bot respondeu "...não tem mais como cancelar essa sessão. 🙏 Sobre transferir
+// o crédito pra outro dia, deixa eu encaminhar pro pessoal da equipe pra eles analisarem com você").
+// Ricardo: "não existe transferência de crédito, e muito menos transferir para equipe". Corta frase
+// por frase qualquer OFERTA de transferir crédito/sessão/aula pra outro dia (a oferta já vem colada
+// com a escalação pra equipe, então cai junto). NÃO corta a NEGAÇÃO ("não tem como transferir o
+// crédito") — essa é a resposta CERTA. A negação é detectada por PROXIMIDADE (não/sem como perto de
+// transfer/crédito), pra não deixar passar "não dá pra cancelar, mas posso transferir o crédito".
+// Se sobra <15, vira a linha neutra: sessão perdida fora do prazo vira falta, sem transferência e
+// SEM escalar pra equipe.
+const RE_TRANSF_CREDITO = /transfer[êe]ncia\s+(?:de\s+|do\s+|da\s+)?(?:cr[ée]dito|sess[ãa]o|aula|treino|reserva|vaga)|transfer\w*\s+(?:(?:a|o|as|os|sua|seu|essa|esse|minha|meu|uma?)\s+){0,2}(?:cr[ée]dito|sess[ãa]o|aula|treino|reserva|vaga)|(?:cr[ée]dito|sess[ãa]o|vaga)[^.!?\n]{0,30}transfer\w*|transfer\w*[^.!?\n]{0,40}(?:pra|para|p\/)\s+outr[oa]\s+(?:dia|data|semana)/i
+const RE_NEGA_TRANSF = /(n[ãa]o|sem\s+como|imposs[íi]vel)[^.!?\n]{0,20}(transfer|cr[ée]dito)|(transfer\w*|cr[ée]dito)[^.!?\n]{0,15}\bn[ãa]o\b/i
+const FALLBACK_SEM_TRANSF = 'Como o horário já passou sem cancelamento no prazo, a sessão conta como falta e não tem como transferir o crédito pra outro dia. 🙏'
+export function semTransferirCredito(texto: string): string {
+  const t = String(texto || '')
+  if (!RE_TRANSF_CREDITO.test(t)) return t
+  const limpo = t
+    .split('\n')
+    .map((linha) =>
+      RE_TRANSF_CREDITO.test(linha)
+        ? linha.split(/(?<=[.!?…])\s+/).filter((f) => !(RE_TRANSF_CREDITO.test(f) && !RE_NEGA_TRANSF.test(f))).join(' ').replace(/[ \t]+/g, ' ').trim()
+        : linha,
+    )
+    .map((linha) => (/[A-Za-zÀ-ÿ0-9]/.test(linha) ? linha : ''))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+  return limpo.length >= 15 ? limpo : FALLBACK_SEM_TRANSF
+}
+
 // TRAVA DETERMINÍSTICA: NUNCA deixar o cliente ver que o bot "não sabe/não tem" (o Ricardo
 // pediu — fica feio). Corta frases de ignorância ("não tenho essa informação aqui", "não
 // tenho certeza", "não quero te passar errado", "não sei te confirmar"). Se sobrar algo útil
@@ -408,7 +439,7 @@ export function semValidacaoRetroativa(texto: string): string {
 
 /** Passada determinística final aplicada a TODA resposta enviada ao cliente. */
 function finalizarTexto(texto: string, contextoCancel = false): string {
-  return semEsquecerHybrid(semInventarVerificacao(semPinheirosAtiva(semLamentacao(semRevelarIgnorancia(garantirLinkPlanos(semCanalExterno(semTelefoneInventado(limparMecanicaCancel(semValidacaoRetroativa(semRestricaoGoldClub(semPrazoRelogioCancel(semAdmitirCulpaCancel(semJanelaInventada(texto))))), contextoCancel)))))))))
+  return semEsquecerHybrid(semTransferirCredito(semInventarVerificacao(semPinheirosAtiva(semLamentacao(semRevelarIgnorancia(garantirLinkPlanos(semCanalExterno(semTelefoneInventado(limparMecanicaCancel(semValidacaoRetroativa(semRestricaoGoldClub(semPrazoRelogioCancel(semAdmitirCulpaCancel(semJanelaInventada(texto))))), contextoCancel))))))))))
 }
 
 // TRAVA DETERMINÍSTICA: NUNCA falar de multa NEM de cartão (garantia) se o cliente não
@@ -745,6 +776,7 @@ Mencionar multa o tempo todo é invasivo e chato. Por padrão, NÃO fale de mult
 - Só toque no assunto (de forma suave) quando ficar claro que a pessoa quer MESMO cancelar ou que não vai conseguir ir. Acolha primeiro: "poxa, que pena que não vai dar pra ir dessa vez 🙏".
 - Se JÁ passou o prazo de cancelamento: a resposta é UMA linha curta e gentil — "poxa 🙏 pelo horário, não dá mais pra cancelar essa reserva." E FIM. É PROIBIDO emendar, no MESMO fôlego: "vai contar como falta", "a multa de no-show", o VALOR da multa (R$ 99 / R$ 49,90), "sujeita às regras", ou qualquer explicação de prazo/mecânica. Isso tudo é PROATIVO e chateia. SÓ fale de falta/cobrança/multa (e o valor, mais ainda) SE o cliente PERGUNTAR depois ("e a multa?", "vou ser cobrada?"). Se ele não perguntar, a conversa encerra nessa linha.
 - NÃO existe "cancelar pagando multa" — nunca ofereça isso. Passado o prazo simplesmente não há cancelamento; o que existe é a falta (no-show) se a pessoa não comparecer.
+- NÃO existe "transferir o crédito pra outro dia" / "remarcar a sessão perdida" — essa funcionalidade NÃO EXISTE. Quando a pessoa perde o horário (ou pergunta "e por motivo de saúde?", "dá pra passar pra amanhã?") é PROIBIDO oferecer transferir/remanejar o crédito, a sessão ou a aula pra outra data, e é PROIBIDO dizer que "vai encaminhar pra equipe analisar/ver se dá" isso — não escale pedido de transferência pra equipe (cria falsa esperança de algo que não existe). O certo: a reserva só não é perdida se for CANCELADA dentro do prazo; passou o horário sem cancelar e sem check-in válido, conta como falta e o crédito se perde — informe com gentileza e ENCERRE, sem prometer exceção.
 - QUANDO ela perguntar de multa: a multa é só de NO-SHOW (faltar), nunca de cancelamento, e só para Wellhub/TotalPass — R$ 99,00 no Coach CT / R$ 49,90 nas aulas do JustClub. Pacotes/avulso (5/10/40) ou plano direto NÃO têm multa: faltar só faz perder o crédito.
 - NUNCA prometa NADA ao cliente (estorno, reembolso, "segurar/perdoar a taxa", "a equipe vai dar uma olhada/revisar") quando a REGRA JÁ ESTÁ DEFINIDA. Se o cliente pedir pra segurar/tirar/perdoar uma taxa/multa e a regra já responde isso (a cobrança se mantém), apenas INFORME com gentileza e ENCERRE — NÃO encaminhe pra equipe nesse caso, porque isso cria falsa esperança de que vão reverter. Você não decide nem garante devolução de dinheiro, e não diga que uma multa é "indevida"/"engano". Só encaminhe pra equipe quando houver algo REAL e novo a VERIFICAR (ex.: a pessoa afirma com convicção que fez o check-in DENTRO do horário) — e mesmo aí, sem prometer devolução. Regra: se a resposta você já tem (está na base/nas regras), dê a resposta e pronto; não empurre pra equipe pra "amenizar".
 

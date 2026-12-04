@@ -20,7 +20,7 @@ import { avisoPinheirosEncerradaBot, semPinheirosAtiva, respostaPinheirosEncerra
 import { hojeSP } from '@/lib/tempo'
 // Mesmas travas determinísticas do WhatsApp (piso de 100%): o Instagram era um cérebro
 // separado SEM nenhuma trava, então lamento/concordância/promessa vazavam. Aplicadas na saída.
-import { semLamentacao, semCanalExterno, semJanelaInventada, semAdmitirCulpaCancel, semPrazoRelogioCancel, semRestricaoGoldClub, semValidacaoRetroativa, resgatarHybrid, semEsquecerHybrid, semInventarVerificacao } from '@/lib/whatsapp/agente'
+import { semLamentacao, semCanalExterno, semJanelaInventada, semAdmitirCulpaCancel, semPrazoRelogioCancel, semRestricaoGoldClub, semValidacaoRetroativa, resgatarHybrid, semEsquecerHybrid, semInventarVerificacao, semTransferirCredito } from '@/lib/whatsapp/agente'
 import { diasHybridPrompt } from '@/lib/hibrido'
 
 const MODELO = 'claude-sonnet-4-6'
@@ -106,6 +106,7 @@ Aceitamos ClassPass; nunca negue que uma aula que aparece no app do ClassPass é
 
 # Check-in só vale NO HORÁRIO da aula (REGRA — nunca erre)
 Quando o cliente diz que levou multa MAS fez check-in, o mais provável é que o check-in foi FORA da janela do treino (outro horário/período) — e aí a multa está CORRETA. Explique com CLAREZA pra pessoa entender: o check-in só é VALIDADO do nosso lado quando é feito DENTRO da janela do horário da aula (perto do Studio). Se foi feito DEPOIS desse horário, o sistema NÃO valida esse check-in — ou seja, ele NÃO anula a falta da reserva e, por isso, NÃO tira a multa — mesmo que o app mostre "check-in realizado". Modelo de resposta: "O check-in só é validado do nosso lado quando é feito dentro da janela do horário da aula. Se foi feito depois, o sistema não valida, e por isso ele não anula a falta da sua reserva — mesmo aparecendo como realizado no app." Você NÃO sabe o horário exato do check-in dela — então NUNCA presuma que foi válido, NUNCA diga "não deveria gerar multa"/"engano"/"cobrança indevida"/"independente de tudo", e NUNCA prometa estorno/reembolso. Só se ela afirmar com convicção que fez DENTRO do horário → direcione pro WhatsApp pra equipe verificar (sem prometer devolução).
+- NÃO existe "transferir o crédito pra outro dia" / "remarcar a sessão perdida": essa funcionalidade NÃO EXISTE. Quando a pessoa perde o horário (ou pergunta "e por motivo de saúde?", "dá pra passar pra amanhã?"), é PROIBIDO oferecer transferir/remanejar o crédito, a sessão ou a aula pra outra data, e é PROIBIDO dizer que "a equipe vai analisar/ver se dá" — não escale pedido de transferência pra equipe (cria falsa esperança de algo que não existe). O certo: a reserva só não é perdida se for CANCELADA dentro do prazo; passou o horário sem cancelar e sem check-in válido, conta como falta e o crédito se perde — informe com gentileza e ENCERRE, sem prometer exceção.
 
 # Musculação livre NÃO precisa agendar (REGRA — nunca erre)
 A musculação livre do Just CT é LIVRE: vem quando quiser, dentro do horário de funcionamento, e treina no seu ritmo — SEM agendar horário. NUNCA diga que precisa "agendar horário" pra musculação livre. Agendar/reservar é só pro Coach CT (personal 1×1) e pras aulas do JustClub (Lift, Lift for Girls, Running Funcional, Running & Hybrid).
@@ -245,7 +246,7 @@ export async function responderInstagram(params: {
     // Passada final determinística (mesmo piso do WhatsApp): corta lamento, concordância/
     // participação no drama e promessa da equipe ("vou garantir que chegue", "faz total
     // sentido", "merece atenção"...) antes de enviar.
-    const limpo = semEsquecerHybrid(semInventarVerificacao(semPinheirosAtiva(semLamentacao(semCanalExterno(semValidacaoRetroativa(semRestricaoGoldClub(semPrazoRelogioCancel(semAdmitirCulpaCancel(semJanelaInventada(texto)))))))))).trim()
+    const limpo = semEsquecerHybrid(semTransferirCredito(semInventarVerificacao(semPinheirosAtiva(semLamentacao(semCanalExterno(semValidacaoRetroativa(semRestricaoGoldClub(semPrazoRelogioCancel(semAdmitirCulpaCancel(semJanelaInventada(texto))))))))))).trim()
     return resgatarHybrid(mensagem, limpo || `Pode mandar de novo? 😊 Se preferir um atendimento completo, chama no WhatsApp 👉 ${WHATSAPP_LINK}`, historico)
   }
 
