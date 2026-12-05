@@ -570,6 +570,7 @@ export default function RecepcaoClubDetalhe() {
     if (!tipoCredito) { setErroAgendar('Selecione o plano.'); return }
     if (isRunning && !posicaoSel) { setErroAgendar('Selecione uma posição.'); return }
     if (!clienteSel || !ocorrencia) return
+    if (semVagaWalkin) { setErroAgendar('Aula lotada. Marque uma falta para liberar vaga e encaixar.'); return }
     setAgendando(true); setErroAgendar('')
 
     // NOVO (Lift/LFG): respeita a capacidade contando só ocupação efetiva (reservado + presente).
@@ -645,6 +646,11 @@ export default function RecepcaoClubDetalhe() {
     ? new Set([...posicoesBloqueadasGlobal, ...posicoesBloqueadasPontual]).size
     : vagasBloqueadas
   const capEfetiva = Math.max(0, (aula?.capacidade || 0) - qtdBloqueadas)
+
+  // Walk-in/agendamento: sem vaga livre = faixa inativa. Ocupação efetiva (reservado + presente):
+  // falta continua liberando vaga para encaixe, como já era a regra.
+  const ocupadasEfetivasAula = reservas.filter((r: any) => ['reservado','presente'].includes(r.status)).length
+  const semVagaWalkin = !!aula && ocupadasEfetivasAula >= capEfetiva
 
   function badgeData() {
     if (isHoje)   return { label:'Hoje',               cor: VERDE }
@@ -1176,13 +1182,17 @@ export default function RecepcaoClubDetalhe() {
 
       {/* Walk-in / Agendamento */}
       {!isPassado && (
-        <div style={{ background:'#fff', border:`1px solid ${isFuturo?`${CYAN}40`:'#e5e7eb'}`, borderRadius:16, overflow:'hidden' }}>
+        <div style={{ background:'#fff', border:`1px solid ${isFuturo?`${CYAN}40`:'#e5e7eb'}`, borderRadius:16, overflow:'hidden',
+          ...(semVagaWalkin ? { opacity:0.5, pointerEvents:'none' as const } : {}) }}
+          aria-disabled={semVagaWalkin}>
           <div style={{ padding:'1rem 1.5rem', borderBottom:'1px solid #f3f4f6', background:isFuturo?`${CYAN}08`:'#fff' }}>
             <div style={{ fontSize:13, fontWeight:600, color:'#111' }}>
               {isFuturo ? '📅 Agendar cliente' : '➕ Adicionar cliente (walk-in)'}
             </div>
             <div style={{ fontSize:12, color:'#aaa', marginTop:2 }}>
-              {isFuturo ? 'Reserve uma vaga para o cliente nesta aula futura' : 'Cliente chegou direto na unidade sem reserva prévia'}
+              {semVagaWalkin
+                ? 'Aula lotada — sem vaga disponível'
+                : isFuturo ? 'Reserve uma vaga para o cliente nesta aula futura' : 'Cliente chegou direto na unidade sem reserva prévia'}
             </div>
           </div>
           <div style={{ padding:'1.25rem 1.5rem' }}>
