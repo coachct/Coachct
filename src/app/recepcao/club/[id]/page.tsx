@@ -639,6 +639,13 @@ export default function RecepcaoClubDetalhe() {
     : (aula?.capacidade || 0) - vagasBloqueadas
   const origemLotada = !!aula && usadasOrigem >= capOrigem
 
+  // Vagas bloqueadas contam no total: não aparecem como vaga disponível no "X de Y vagas".
+  // Running: posições bloqueadas (globais + pontuais, sem duplicar). Lift/LFG: vagas_bloqueadas.
+  const qtdBloqueadas = isRunning
+    ? new Set([...posicoesBloqueadasGlobal, ...posicoesBloqueadasPontual]).size
+    : vagasBloqueadas
+  const capEfetiva = Math.max(0, (aula?.capacidade || 0) - qtdBloqueadas)
+
   function badgeData() {
     if (isHoje)   return { label:'Hoje',               cor: VERDE }
     if (isFuturo) return { label:'Agendamento futuro', cor: CYAN }
@@ -1065,7 +1072,7 @@ export default function RecepcaoClubDetalhe() {
       <div style={{ background:'#fff', border:'1px solid #e5e7eb', borderRadius:16, marginBottom:'1.5rem', overflow:'hidden' }}>
         <div style={{ padding:'1rem 1.5rem', borderBottom:'1px solid #f3f4f6', display:'flex', justifyContent:'space-between', alignItems:'center' }}>
           <div style={{ fontSize:13, fontWeight:600, color:'#111' }}>Lista de alunos</div>
-          <div style={{ fontSize:12, color:'#aaa' }}>{reservas.length} de {aula?.capacidade||'—'} vagas</div>
+          <div style={{ fontSize:12, color:'#aaa' }}>{reservas.length} de {aula ? capEfetiva : '—'} vagas{qtdBloqueadas > 0 ? ` · ${qtdBloqueadas} bloqueada${qtdBloqueadas>1?'s':''}` : ''}</div>
         </div>
         {reservas.length === 0 ? (
           <div style={{ padding:'2rem', textAlign:'center', color:'#aaa', fontSize:14 }}>
