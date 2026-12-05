@@ -606,13 +606,38 @@ function RecepcaoClientesPageInner() {
     const hoje = dataLocalStr(new Date())
     const statusInicial = modalAulaClub.data === hoje ? 'presente' : 'reservado'
 
+    // Running exige posição: pega a primeira posição livre (ativa, não bloqueada na unidade
+    // nem nesta aula, sem reserva ativa). Sem posição livre = aula lotada.
+    let posicaoClub: string | null = null
+    if (modalAulaClub.club_aulas?.tipo === 'running_funcional') {
+      const [posRes, tomRes, bloqRes] = await Promise.all([
+        supabase.from('club_posicoes').select('tipo, numero, bloqueado').eq('unidade_id', unidadeAtiva!.id).eq('ativo', true)
+          .order('tipo', { ascending: false }).order('numero'),
+        supabase.from('club_reservas').select('posicao').eq('ocorrencia_id', modalAulaClub.id).neq('status', 'cancelado'),
+        supabase.from('club_posicoes_bloqueios_ocorrencia').select('posicao').eq('ocorrencia_id', modalAulaClub.id),
+      ])
+      const tomadas = new Set((tomRes.data || []).map((t: any) => t.posicao).filter(Boolean))
+      const bloqPontual = new Set((bloqRes.data || []).map((b: any) => b.posicao).filter(Boolean))
+      const livre = (posRes.data || [])
+        .filter((p: any) => !p.bloqueado)
+        .map((p: any) => `${p.tipo}${String(p.numero).padStart(2, '0')}`)
+        .find((label: string) => !tomadas.has(label) && !bloqPontual.has(label))
+      if (!livre) { setErroModalClub('Aula lotada — sem posição livre.'); setAgendandoClub(false); return }
+      posicaoClub = livre
+    }
+
     const { error } = await supabase.from('club_reservas').insert({
       ocorrencia_id: modalAulaClub.id,
       cliente_id: clienteSel.id,
       tipo_credito: tipoCreditoClub,
       status: statusInicial,
+      ...(posicaoClub ? { posicao: posicaoClub } : {}),
     })
-    if (error) { setErroModalClub(mensagemTravaApp(error) || 'Erro: ' + error.message); setAgendandoClub(false); return }
+    if (error) {
+      const lotada = String(error.message || '').includes('AULA_LOTADA') || error.code === '23505'
+      setErroModalClub(mensagemTravaApp(error) || (lotada ? 'Aula lotada — sem posição livre.' : 'Erro: ' + error.message))
+      setAgendandoClub(false); return
+    }
 
     setAgendandoClub(false)
     setModalAulaClub(null)
