@@ -36,6 +36,7 @@ const nav = [
       { label: 'Cancelamentos',    href: '/admin/cancelamentos' },
       { label: 'Reservas TotalPass', href: '/admin/justclub/reservas-totalpass' },
       { label: 'Reservas Wellhub', href: '/admin/justclub/reservas-wellhub' },
+      { label: 'Planos dos apps',  href: '/admin/relatorios/planos-apps' },
       { label: 'Mapa de Posições', href: '/admin/posicoes' },
       { label: 'Enquete de horário', href: '/admin/enquete-horario' },
       { label: 'Playlists do dia', href: '/admin/playlists' },
