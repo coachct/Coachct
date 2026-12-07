@@ -3,7 +3,7 @@
 // - Vigência do contrato de estágio (início e fim), editável aqui.
 // - Saída do funcionário: só a data. A rescisão CLT é da contabilidade.
 // - Saída de coach: a data também é registrada aqui (via /api/rh/pessoas); o cálculo
-//   da rescisão (aulas até a saída) continua na tela Coaches.
+//   da rescisão abre aqui mesmo (RescisaoCoachModal — mesma conta da tela Coaches).
 // Só Ricardo e Ju.
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
@@ -12,7 +12,8 @@ import { useAuth } from '@/hooks/useAuth'
 import { createClient } from '@/lib/supabase'
 import { podeVerRH } from '@/lib/rh'
 import { carregarPessoas, fmtData, TIPO_LABEL, TIPO_COR, type Pessoa, type Tipo } from '@/lib/rh-pessoas'
-import { FileSignature, Save, DoorOpen, ExternalLink } from 'lucide-react'
+import { FileSignature, Save, DoorOpen, DollarSign } from 'lucide-react'
+import RescisaoCoachModal from '@/components/rh/RescisaoCoachModal'
 
 const supabase = createClient()
 
@@ -44,6 +45,7 @@ export default function RhContratosPage() {
   const [saindo, setSaindo] = useState<Pessoa | null>(null)
   const [sData, setSData] = useState(hojeStr())
   const [sSalvando, setSSalvando] = useState(false)
+  const [rescisaoDe, setRescisaoDe] = useState<string | null>(null)
 
   async function carregar() {
     setCarregando(true)
@@ -283,9 +285,9 @@ export default function RhContratosPage() {
                                 Remover
                               </button>
                               {p.base === 'coaches' && (
-                                <Link href="/admin/coaches" className="inline-flex items-center gap-1 text-xs font-semibold text-[#ff2d9b] hover:underline">
-                                  Rescisão <ExternalLink size={12} />
-                                </Link>
+                                <button onClick={() => setRescisaoDe(p.id)} className="inline-flex items-center gap-1 text-xs font-semibold text-[#ff2d9b] hover:underline">
+                                  <DollarSign size={12} /> Rescisão
+                                </button>
                               )}
                             </div>
                           ) : (
@@ -305,6 +307,8 @@ export default function RhContratosPage() {
         </div>
       </div>
 
+      {rescisaoDe && <RescisaoCoachModal coachId={rescisaoDe} onFechar={() => setRescisaoDe(null)} />}
+
       {saindo && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="w-full max-w-sm rounded-2xl bg-white p-6">
@@ -314,7 +318,7 @@ export default function RhContratosPage() {
             <input type="date" value={sData} onChange={(e) => setSData(e.target.value)} className={`${selectCls} w-full`} />
             <p className="mt-3 text-xs text-gray-500">
               {saindo.base === 'coaches' ? (
-                <>A grade dele para no dia seguinte à data e o acesso é bloqueado junto. O cálculo da rescisão (aulas até a saída) fica na tela Coaches.</>
+                <>A grade dele para no dia seguinte à data e o acesso é bloqueado junto. Depois de registrar, o botão Rescisão calcula o que pagar até a saída.</>
               ) : (
                 <>
                   {sData && sData <= hojeStr()
