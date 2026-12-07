@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
+import { CAPACIDADE_SEM_POSICAO } from '@/lib/club-formato'
 import { createClient } from '@/lib/supabase'
 import { useAuth } from '@/hooks/useAuth'
 import { useRouter } from 'next/navigation'
@@ -43,6 +44,7 @@ function horariosParaUnidade(nomeUnidade: string): string[] {
 const FORM_VAZIO = {
   tipo: 'lift', grupo_muscular_id: '', coach_id: '',
   dia_semana: 1, horario: '06:00', duracao_min: 50, capacidade: 24,
+  sem_posicao: false, // Running + Funcional no formato 40 vagas, sem marcar lugares
 }
 
 function tipoLabel(t: string) { return TIPOS.find(x => x.value === t)?.label ?? t }
@@ -52,13 +54,14 @@ function tipoColor(t: string) {
   if (t === 'treino_hibrido') return 'bg-fuchsia-100 text-fuchsia-700'
   return 'bg-cyan-100 text-cyan-700'
 }
-function capacidadePorUnidadeTipo(nomeUnidade: string, tipo: string): number {
+function capacidadePorUnidadeTipo(nomeUnidade: string, tipo: string, semPosicao = false): number {
   const nome = (nomeUnidade || '').toLowerCase()
   const isVila = nome.includes('vila') || nome.includes('olímpia') || nome.includes('olimpia')
   const isPinheiros = nome.includes('pinheiros')
   if (tipo === 'treino_hibrido') return 40 // faixa 4: 20 duplas
   if (tipo === 'running_funcional') {
-    if (isVila)      return 26
+    if (semPosicao)  return CAPACIDADE_SEM_POSICAO
+    if (isVila)      return 20 // 10 esteiras + 10 funcionais desde 22/11/2026
     if (isPinheiros) return 30
     return 30
   }
@@ -421,7 +424,7 @@ export default function JustClubAdminPage() {
     setFeriadoCtx(null)
     setForm({ tipo: aula.tipo, grupo_muscular_id: aula.grupo_muscular_id, coach_id: aula.coach_id || '',
       dia_semana: aula.dia_semana, horario: (aula.horario||'').slice(0,5),
-      duracao_min: aula.duracao_min, capacidade: aula.capacidade })
+      duracao_min: aula.duracao_min, capacidade: aula.capacidade, sem_posicao: !!aula.sem_posicao })
     setModalAberto(true)
   }
 
@@ -455,6 +458,7 @@ export default function JustClubAdminPage() {
         dia_semana: form.dia_semana, horario: form.horario+':00',
         duracao_min: form.duracao_min, capacidade: form.capacidade,
         so_mulheres: form.tipo === 'lift_for_girls',
+        sem_posicao: form.tipo === 'running_funcional' && form.sem_posicao,
         ativo: true, feriado_id: feriadoCtx.id,
       }
       const { data: nova, error } = await supabase.from('club_aulas').insert(payload).select('id').maybeSingle()
@@ -475,6 +479,7 @@ export default function JustClubAdminPage() {
       dia_semana: form.dia_semana, horario: form.horario+':00',
       duracao_min: form.duracao_min, capacidade: form.capacidade,
       so_mulheres: form.tipo === 'lift_for_girls',
+      sem_posicao: form.tipo === 'running_funcional' && form.sem_posicao,
       ativo: true,
     }
     let aulaId = editando?.id
@@ -1187,12 +1192,31 @@ export default function JustClubAdminPage() {
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
                   {TIPOS.map(t => (
                     <button key={t.value} type="button"
-                      onClick={()=>setForm(f=>({...f, tipo:t.value, capacidade:capacidadePorUnidadeTipo(unidadeAtiva?.nome||'',t.value)}))}
+                      onClick={()=>setForm(f=>({...f, tipo:t.value, sem_posicao:false, capacidade:capacidadePorUnidadeTipo(unidadeAtiva?.nome||'',t.value)}))}
                       className={`py-2.5 px-2 rounded-xl text-xs font-medium text-center transition-all border ${form.tipo===t.value?'border-primary-400 bg-primary-50 text-primary-700':'border-gray-200 text-gray-600 hover:border-gray-300'}`}>
                       {t.label}
                     </button>
                   ))}
                 </div>
+                {form.tipo==='running_funcional' && (
+                  <div className="mt-3">
+                    <label className="label">Formato *</label>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                      {[
+                        { sem: false, titulo: 'Tradicional', desc: `${capacidadePorUnidadeTipo(unidadeAtiva?.nome||'','running_funcional')} posições, mapa de sala e reserva de lugar` },
+                        { sem: true,  titulo: 'Estilo Hybrid', desc: `${CAPACIDADE_SEM_POSICAO} vagas, sem marcar lugares` },
+                      ].map(o => (
+                        <button key={String(o.sem)} type="button" disabled={!!editando}
+                          onClick={()=>setForm(f=>({...f, sem_posicao:o.sem, capacidade:capacidadePorUnidadeTipo(unidadeAtiva?.nome||'','running_funcional',o.sem)}))}
+                          className={`py-2.5 px-3 rounded-xl text-left transition-all border ${form.sem_posicao===o.sem?'border-primary-400 bg-primary-50 text-primary-700':'border-gray-200 text-gray-600 hover:border-gray-300'} ${editando?'opacity-60 cursor-not-allowed':''}`}>
+                          <div className="text-xs font-semibold">{o.titulo}</div>
+                          <div className="text-xs opacity-80">{o.desc}</div>
+                        </button>
+                      ))}
+                    </div>
+                    {editando && <p className="text-xs text-gray-400 mt-1">O formato é definido ao cadastrar a aula.</p>}
+                  </div>
+                )}
                 {form.tipo==='lift_for_girls' && (
                   <div className="mt-2 bg-pink-50 border border-pink-100 rounded-xl px-3 py-2 text-xs text-pink-700">
                     👩 Lift for Girls é automaticamente restrita a mulheres.
@@ -1284,7 +1308,7 @@ export default function JustClubAdminPage() {
                   </div>
                   <p className="text-xs text-gray-400 mt-1">
                     {form.tipo==='running_funcional'
-                      ? `Running: ${capacidadePorUnidadeTipo(unidadeAtiva?.nome||'','running_funcional')} vagas nesta unidade`
+                      ? (form.sem_posicao ? `Running estilo Hybrid: ${CAPACIDADE_SEM_POSICAO} vagas, sem marcar lugares` : `Running: ${capacidadePorUnidadeTipo(unidadeAtiva?.nome||'','running_funcional')} vagas nesta unidade`)
                       : 'Lift: 24 vagas'}
                   </p>
                 </div>

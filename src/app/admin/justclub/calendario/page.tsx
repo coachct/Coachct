@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
+import { usaPosicao } from '@/lib/club-formato'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
 import { useAuth } from '@/hooks/useAuth'
@@ -77,7 +78,7 @@ export default function AdminCalendarioClubPage() {
 
     // Inclui coach_id da ocorrência + join "coach_escalado" pra mostrar quem foi escalado pontualmente
     const { data: ocs } = await supabase.from('club_ocorrencias')
-      .select('*, coach_escalado:coaches!coach_id(id, nome), club_aulas(tipo, horario, capacidade, duracao_min, coaches(nome), grupos_musculares(nome))')
+      .select('*, coach_escalado:coaches!coach_id(id, nome), club_aulas(tipo, sem_posicao, horario, capacidade, duracao_min, coaches(nome), grupos_musculares(nome))')
       .in('aula_id', ids).eq('data', dataSel).eq('status', 'ativa')
 
     const lista = (ocs || []).sort((a: any, b: any) =>
@@ -100,7 +101,7 @@ export default function AdminCalendarioClubPage() {
       for (const oc of lista) {
         const rs = (reservas || []).filter((r: any) => r.ocorrencia_id === oc.id)
         const cap = oc.capacidade ?? oc.club_aulas?.capacidade ?? 0
-        const bloqueadas = oc.club_aulas?.tipo === 'running_funcional'
+        const bloqueadas = usaPosicao(oc.club_aulas)
           ? qtdBloqGlobal + (bloqPont || []).filter((b: any) => b.ocorrencia_id === oc.id).length
           : (oc.vagas_bloqueadas || 0)
         cont[oc.id] = {

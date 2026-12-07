@@ -8,6 +8,7 @@
 // (o modelo nunca decide isso sozinho) e registra o ato em lgpd_logs.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { usaPosicao } from '@/lib/club-formato'
 import { gradeExtraDoDia, coachesComFixaSubstituida } from '@/lib/grade'
 import { coachesFdsPorHora } from '@/lib/fds-ct'
 import { pinheirosNoSite } from '@/lib/pinheiros'
@@ -254,11 +255,11 @@ export async function posicoesLivresClub(
 ): Promise<{ unidadeId: string | null; esteira: string[]; funcional: string[] } | { erro: string }> {
   const { data: oc } = await supabase
     .from('club_ocorrencias')
-    .select('id, status, club_aulas(tipo, unidade_id)')
+    .select('id, status, club_aulas(tipo, sem_posicao, unidade_id)')
     .eq('id', ocorrenciaId).maybeSingle()
   const aula: any = (oc as any)?.club_aulas
   if (!oc || !aula) return { erro: 'aula não encontrada' }
-  if (aula.tipo !== 'running_funcional') return { unidadeId: aula.unidade_id, esteira: [], funcional: [] }
+  if (!usaPosicao(aula)) return { unidadeId: aula.unidade_id, esteira: [], funcional: [] }
 
   const [posRes, tomRes, bloqRes] = await Promise.all([
     supabase.from('club_posicoes').select('tipo, numero, bloqueado').eq('unidade_id', aula.unidade_id).eq('ativo', true),
@@ -311,7 +312,7 @@ export async function reservarClub(
   // Ocorrência + aula.
   const { data: oc } = await supabase
     .from('club_ocorrencias')
-    .select('id, data, status, club_aulas(tipo, so_mulheres, capacidade, unidade_id, horario)')
+    .select('id, data, status, club_aulas(tipo, sem_posicao, so_mulheres, capacidade, unidade_id, horario)')
     .eq('id', ocorrenciaId).maybeSingle()
   const aula: any = (oc as any)?.club_aulas
   if (!oc || (oc as any).status !== 'ativa' || !aula) {
@@ -322,7 +323,7 @@ export async function reservarClub(
   const dataBr = `${dataStr.slice(8, 10)}/${dataStr.slice(5, 7)}`
 
   // Running Funcional: precisa de uma posição livre (esteira R / funcional F).
-  if (aula.tipo === 'running_funcional') {
+  if (usaPosicao(aula)) {
     const pos = String(params.posicao ?? '').trim().toUpperCase()
     if (!pos) {
       return { ok: false, mensagem: 'Pra Running Funcional você escolhe a posição (esteira ou funcional). Quer que eu te mostre as livres?' }
@@ -463,7 +464,7 @@ export async function entrarFilaClub(
 
   const { data: oc } = await supabase
     .from('club_ocorrencias')
-    .select('id, data, status, club_aulas(tipo, so_mulheres, capacidade, unidade_id, horario)')
+    .select('id, data, status, club_aulas(tipo, sem_posicao, so_mulheres, capacidade, unidade_id, horario)')
     .eq('id', ocorrenciaId).maybeSingle()
   const aula: any = (oc as any)?.club_aulas
   if (!oc || (oc as any).status !== 'ativa' || !aula) {

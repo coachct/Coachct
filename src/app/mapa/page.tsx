@@ -1,5 +1,6 @@
 'use client'
 import { Suspense, useEffect, useState } from 'react'
+import { usaPosicao } from '@/lib/club-formato'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
 import { createClient } from '@/lib/supabase'
@@ -147,7 +148,7 @@ function MapaPageInner() {
     setLoading(true)
     const [{ data: oc }, { data: pos }, { data: tomadas }, { data: bloqOc }] = await Promise.all([
       supabase.from('club_ocorrencias')
-        .select('*, club_aulas(tipo, horario, capacidade, coaches(id, nome), grupos_musculares(nome))')
+        .select('*, club_aulas(tipo, sem_posicao, horario, capacidade, coaches(id, nome), grupos_musculares(nome))')
         .eq('id', ocId).maybeSingle(),
       supabase.from('club_posicoes').select('*')
         .eq('unidade_id', unidadeId).eq('ativo', true).order('tipo').order('numero'),
@@ -155,6 +156,7 @@ function MapaPageInner() {
       supabase.from('club_posicoes_bloqueios_ocorrencia')
         .select('posicao').eq('ocorrencia_id', ocId),
     ])
+    if (oc && !usaPosicao((oc as any).club_aulas)) { router.replace('/aulas'); return } // aula sem lugar marcado não tem mapa
     setOcorrencia(oc)
     setPosicoes(pos || [])
     // ✅ Inclui posições bloqueadas (globais + pontuais desta ocorrência) como indisponíveis

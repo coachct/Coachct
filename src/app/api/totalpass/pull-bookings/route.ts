@@ -17,6 +17,7 @@
 // vistos pra ajuste). O resto do shape (_id, userId, user.*, eventId) veio da doc.
 
 import { NextRequest, NextResponse } from 'next/server'
+import { usaPosicao } from '@/lib/club-formato'
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
 import { listarSlots, cancelarSlot } from '@/lib/totalpass/booking-api'
 import { placesAtivos } from '@/lib/totalpass/places'
@@ -354,11 +355,11 @@ async function garantirVaga(
   // funcional. Sem posição livre → sem vaga real → cancela o slot deles.
   const { data: ocInfo } = await supabase
     .from('club_ocorrencias')
-    .select('club_aulas(tipo, unidade_id)')
+    .select('club_aulas(tipo, sem_posicao, unidade_id)')
     .eq('id', ocorrenciaId).maybeSingle()
   const tipo = (ocInfo as any)?.club_aulas?.tipo
   const unidadeId = (ocInfo as any)?.club_aulas?.unidade_id
-  if (tipo === 'running_funcional') {
+  if (usaPosicao((ocInfo as any)?.club_aulas)) {
     const posicao = await escolherPosicao(supabase, ocorrenciaId, unidadeId)
     if (!posicao) { await cancelarSlot(apiKey, slotId); return { ok: false, motivo: 'sem-posicao-livre' } }
     return { ok: true, posicao }

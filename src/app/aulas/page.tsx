@@ -1,5 +1,6 @@
 'use client'
 import { Suspense, useEffect, useState } from 'react'
+import { usaPosicao } from '@/lib/club-formato'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
 import { createClient } from '@/lib/supabase'
@@ -300,7 +301,7 @@ function AulasPageInner() {
     // Inclui coach_escalado (FK coach_id da ocorrência) — sobrescreve o coach da grade quando definido
     const { data: ocs } = await supabase
       .from('club_ocorrencias')
-      .select('*, coach_escalado:coaches!coach_id(id, nome), club_aulas(id, tipo, horario, capacidade, duracao_min, so_mulheres, grupo_muscular_id, coaches(id, nome))')
+      .select('*, coach_escalado:coaches!coach_id(id, nome), club_aulas(id, tipo, sem_posicao, horario, capacidade, duracao_min, so_mulheres, grupo_muscular_id, coaches(id, nome))')
       .in('aula_id', ids)
       .eq('status', 'ativa')
       .gte('data', dataInicio)
@@ -409,7 +410,7 @@ function AulasPageInner() {
     // Inclui coach_escalado (FK coach_id da ocorrência) — sobrescreve o coach da grade quando definido
     const { data: ocs } = await supabase
       .from('club_ocorrencias')
-      .select('*, coach_escalado:coaches!coach_id(id, nome), club_aulas(id, tipo, horario, capacidade, duracao_min, so_mulheres, grupo_muscular_id, coaches(id, nome))')
+      .select('*, coach_escalado:coaches!coach_id(id, nome), club_aulas(id, tipo, sem_posicao, horario, capacidade, duracao_min, so_mulheres, grupo_muscular_id, coaches(id, nome))')
       .in('aula_id', ids).eq('data', data).eq('status', 'ativa')
 
     const ocsList = (ocs || []).sort((a: any, b: any) => (a.club_aulas?.horario||'').localeCompare(b.club_aulas?.horario||''))
@@ -480,7 +481,7 @@ function AulasPageInner() {
     if (precisaCartao) { setModalSemCartao(true); return }
     if (!skipTel && precisaTelefone()) { setPendingReserva(() => () => tentarReservar(oc, true)); setModalTelefone(true); return }
     if (oc.club_aulas?.so_mulheres && cliente?.sexo !== "F") { setModalGenero(true); return }
-    if (oc.club_aulas?.tipo === "running_funcional") { router.push(`/mapa?ocorrencia=${oc.id}&unidade=${unidadeId}`); return }
+    if (usaPosicao(oc.club_aulas)) { router.push(`/mapa?ocorrencia=${oc.id}&unidade=${unidadeId}`); return }
     abrirModalReserva(oc)
   }
   // Reserva-extra com crédito avulso (Lift / Lift for Girls). Running é tratado no /mapa.
@@ -520,7 +521,7 @@ function AulasPageInner() {
     setWellhubEmailInput(cliente?.wellhub_email || '')
     // ClassPass usa crédito fixo 'classpass'; em modo só-avulso pré-seleciona o avulso disponível
     setTipoCredito(cliente?.is_classpass ? 'classpass' : (soAvulso ? (avulsoParaExtra[0] || '') : ''))
-    if (oc.club_aulas?.tipo === 'running_funcional') await carregarPosicoes(oc.id)
+    if (usaPosicao(oc.club_aulas)) await carregarPosicoes(oc.id)
   }
   function fecharModalReserva() {
     setModalReserva(null); setModalSoAvulso(false); setErroModal('')
@@ -587,7 +588,7 @@ function AulasPageInner() {
   }
   async function confirmarReserva() {
     if (!tipoCredito) { setErroModal('Selecione o plano para usar.'); return }
-    if (modalReserva?.club_aulas?.tipo === 'running_funcional' && !posicaoSel) { setErroModal('Selecione sua posição no mapa.'); return }
+    if (usaPosicao(modalReserva?.club_aulas) && !posicaoSel) { setErroModal('Selecione sua posição no mapa.'); return }
     if (enqueteAtiva && !enqueteOpcao) { setErroModal('Escolha uma opção na pergunta acima para continuar.'); return }
     if (cliente?.is_classpass) { const f = classPassFaltando(dadosClassPass); if (f) { setErroModal(f); return } }
     if (!cliente || !modalReserva) return
@@ -709,7 +710,7 @@ function AulasPageInner() {
   const enqueteAtiva   = enqueteDoModal && !enqueteFeitas.includes(enqueteDoModal.chave) ? enqueteDoModal : null
   function vagasInfo(oc: any) {
     const cap=oc.club_aulas?.capacidade||0; const usadas=reservasCont[oc.id]||0
-    const isRunning=oc.club_aulas?.tipo==='running_funcional'
+    const isRunning=usaPosicao(oc.club_aulas)
     // Running: desconta bloqueio global (unidade) + pontual (só desta aula).
     const efetivas = isRunning ? Math.max(0, cap - bloqueadasCount - (bloqPontualCont[oc.id]||0)) : Math.max(0, cap - (oc.vagas_bloqueadas||0))
     const livres=Math.max(0,efetivas-usadas)
@@ -946,12 +947,12 @@ function AulasPageInner() {
                         ) : minhaRes ? (
                           <>
                             <div style={{ fontSize:10, color:CYAN, fontWeight:700 }}>✓ Reservado</div>
-                            {aula?.tipo !== 'running_funcional' && temAvulsoDisponivel && (
+                            {!usaPosicao(aula) && temAvulsoDisponivel && (
                               <button onClick={() => reReservarAvulso(oc)} style={{ width:'100%', marginTop:5, background:'transparent', color:VERDE, border:`1px solid ${VERDE}55`, borderRadius:8, padding:'4px', fontSize:9, fontWeight:700, cursor:'pointer', fontFamily:"'DM Sans', sans-serif" }}>
                                 + Reservar de novo
                               </button>
                             )}
-                            {aula?.tipo === 'running_funcional' && temAvulsoDisponivel && (
+                            {usaPosicao(aula) && temAvulsoDisponivel && (
                               <button onClick={() => reReservarRunning(oc)} style={{ width:'100%', marginTop:5, background:'transparent', color:VERDE, border:`1px solid ${VERDE}55`, borderRadius:8, padding:'4px', fontSize:9, fontWeight:700, cursor:'pointer', fontFamily:"'DM Sans', sans-serif" }}>
                                 + Reservar outra posição
                               </button>
@@ -1010,7 +1011,7 @@ function AulasPageInner() {
               const aula=oc.club_aulas; const {livres,lotado}=vagasInfo(oc)
               const minhaRes=minhasReservas[oc.id]; const naFila=filaCliente[oc.id]
               const cores=tipoColor(aula?.tipo||'')
-              const isRunning=aula?.tipo==='running_funcional'
+              const isRunning=usaPosicao(aula)
               const nomeCoach=primeiroNomeCoachOc(oc)
               const duracao=aula?.duracao_min||50
               const poucasVagas=livres>0&&livres<=3
@@ -1228,7 +1229,7 @@ function AulasPageInner() {
                 })}
               </div>
 
-              {modalReserva.club_aulas?.tipo === 'running_funcional' && (
+              {usaPosicao(modalReserva.club_aulas) && (
                 <div style={{ marginBottom:'1.5rem' }}>
                   <div style={{ fontSize:11, color:'#555', textTransform:'uppercase', letterSpacing:1, marginBottom:14 }}>Escolha sua posição</div>
                   {posicoes.length===0 ? (

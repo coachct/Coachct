@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
+import { usaPosicao } from '@/lib/club-formato'
 import { useRouter, useParams } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
 import { createClient } from '@/lib/supabase'
@@ -157,7 +158,7 @@ export default function RecepcaoClubDetalhe() {
   const [navPrev, setNavPrev] = useState<string | null>(null)
   const [navNext, setNavNext] = useState<string | null>(null)
 
-  const isRunning = ocorrencia?.club_aulas?.tipo === 'running_funcional'
+  const isRunning = usaPosicao(ocorrencia?.club_aulas)
 
   useEffect(() => {
     if (!ocId) return
@@ -224,7 +225,7 @@ export default function RecepcaoClubDetalhe() {
     // Inclui coach_escalado (FK coach_id da ocorrência) — prioridade sobre o coach da grade
     const { data: oc } = await supabase
       .from('club_ocorrencias')
-      .select('*, coach_escalado:coaches!coach_id(id, nome), club_aulas(tipo, horario, capacidade, unidade_id, coaches(nome), grupos_musculares(nome), unidades(nome))')
+      .select('*, coach_escalado:coaches!coach_id(id, nome), club_aulas(tipo, sem_posicao, horario, capacidade, unidade_id, coaches(nome), grupos_musculares(nome), unidades(nome))')
       .eq('id', ocId).maybeSingle()
     // Capacidade do dia (gravada na ocorrência): aula antiga mostra a sala como era.
     if (oc?.club_aulas && (oc as any).capacidade != null) (oc as any).club_aulas.capacidade = (oc as any).capacidade
@@ -295,7 +296,7 @@ export default function RecepcaoClubDetalhe() {
       .select('posicao').eq('ocorrencia_id', ocId)
     setPosicoesBloqueadasPontual((bloq || []).map((b: any) => b.posicao))
 
-    if (oc?.club_aulas?.tipo === 'running_funcional' && oc?.club_aulas?.unidade_id) {
+    if (usaPosicao(oc?.club_aulas) && oc?.club_aulas?.unidade_id) {
       // Posição desativada (sala encolheu) ainda aparece na aula em que teve reserva — histórico.
       const usadas = new Set((res || []).map((r: any) => r.posicao).filter(Boolean))
       const { data: todasPos } = await supabase.from('club_posicoes').select('*')
@@ -359,7 +360,7 @@ export default function RecepcaoClubDetalhe() {
     const ids = (aulasIds || []).map((a: any) => a.id)
     if (!ids.length) { setCandidatos([]); setCarregandoCand(false); return }
     const { data: ocs } = await supabase.from('club_ocorrencias')
-      .select('id, vagas_bloqueadas, club_aulas(tipo, horario, capacidade)')
+      .select('id, vagas_bloqueadas, club_aulas(tipo, sem_posicao, horario, capacidade)')
       .in('aula_id', ids).eq('data', ocorrencia.data).eq('status', 'ativa')
     const outras = (ocs || []).filter((o: any) => o.id !== ocorrencia.id)
     const ocIds = outras.map((o: any) => o.id)
@@ -379,7 +380,7 @@ export default function RecepcaoClubDetalhe() {
     // Bloqueios globais da unidade (valem pra todas as aulas). Se a aula atual não é running,
     // o estado ainda não foi carregado — busca aqui e já deixa as posições prontas pro mapa do destino.
     let globalBlocks = posicoesBloqueadasGlobal.length
-    const temRunning = outras.some((o: any) => o.club_aulas?.tipo === 'running_funcional')
+    const temRunning = outras.some((o: any) => usaPosicao(o.club_aulas))
     if (temRunning && posicoes.length === 0) {
       const { data: pos } = await supabase.from('club_posicoes').select('*')
         .eq('unidade_id', uid).eq('ativo', true).order('tipo').order('numero')
@@ -394,10 +395,10 @@ export default function RecepcaoClubDetalhe() {
       const tipo = o.club_aulas?.tipo
       const cap  = o.club_aulas?.capacidade || 0
       const usadas = usadasPorOc[o.id] || 0
-      const vagas = tipo === 'running_funcional'
+      const vagas = usaPosicao(o.club_aulas)
         ? cap - globalBlocks - (pontualPorOc[o.id] || 0) - usadas
         : cap - (o.vagas_bloqueadas || 0) - usadas
-      return { id: o.id, tipo, horario: o.club_aulas?.horario, capacidade: cap, vagas }
+      return { id: o.id, tipo, sem_posicao: !!o.club_aulas?.sem_posicao, horario: o.club_aulas?.horario, capacidade: cap, vagas }
     })
     .filter((o: any) => o.vagas >= 1)
     .sort((a: any, b: any) => (a.horario || '').localeCompare(b.horario || ''))
@@ -408,7 +409,7 @@ export default function RecepcaoClubDetalhe() {
 
   async function selecionarDestino(cand: any) {
     setDestinoSel(cand); setPosDestSel('')
-    if (cand.tipo === 'running_funcional') {
+    if (usaPosicao(cand)) {
       const { data: rs } = await supabase.from('club_reservas')
         .select('posicao, status').eq('ocorrencia_id', cand.id).neq('status', 'cancelado')
       setDestTaken((rs || []).filter((r: any) => r.posicao).map((r: any) => r.posicao))
@@ -435,14 +436,14 @@ export default function RecepcaoClubDetalhe() {
 
   async function confirmarTrocaAula() {
     if (!trocaAulaReserva || !destinoSel) return
-    if (destinoSel.tipo === 'running_funcional' && !posDestSel) {
+    if (usaPosicao(destinoSel) && !posDestSel) {
       showMsg('⚠️ Escolha a posição no destino.'); return
     }
     setSalvandoTrocaAula(true)
     const { error } = await supabase.rpc('trocar_aula_club', {
       p_reserva_id: trocaAulaReserva.id,
       p_destino_ocorrencia_id: destinoSel.id,
-      p_nova_posicao: destinoSel.tipo === 'running_funcional' ? posDestSel : null,
+      p_nova_posicao: usaPosicao(destinoSel) ? posDestSel : null,
     })
     setSalvandoTrocaAula(false)
     if (error) { showMsg('❌ ' + traduzErroTroca(error.message)); return }
@@ -1372,7 +1373,7 @@ export default function RecepcaoClubDetalhe() {
       {/* NOVO: Modal Troca de aula */}
       {trocaAulaReserva && (() => {
         const nomeAluno = trocaAulaReserva.clientes?.nome || 'Aluno'
-        const destRunning = destinoSel?.tipo === 'running_funcional'
+        const destRunning = usaPosicao(destinoSel)
 
         // Estado de cada posição no destino (running)
         const estadoDest = (label: string) => {

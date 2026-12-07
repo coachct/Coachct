@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { usaPosicao } from '@/lib/club-formato'
 import { createClient } from '@supabase/supabase-js'
 import { Resend } from 'resend'
 import { emailReservaConfirmada, enderecoUnidade } from '@/lib/email/templates'
@@ -68,7 +69,7 @@ export async function POST(req: NextRequest) {
 
       const { data: r } = await supabase
         .from('club_reservas')
-        .select('id, cliente_id, posicao, club_ocorrencias(data, club_aulas(tipo, horario, unidade_id, unidades(nome, endereco)))')
+        .select('id, cliente_id, posicao, club_ocorrencias(data, club_aulas(tipo, sem_posicao, horario, unidade_id, unidades(nome, endereco)))')
         .eq('id', reservaId)
         .maybeSingle()
 
@@ -80,7 +81,7 @@ export async function POST(req: NextRequest) {
       const oc: any = r.club_ocorrencias
       const aula: any = oc?.club_aulas
       const uni: any = aula?.unidades
-      const isRunning = aula?.tipo === 'running_funcional'
+      const isRunning = usaPosicao(aula)
 
       payload = {
         tipo: 'club',

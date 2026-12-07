@@ -13,6 +13,7 @@
 //   { id, gym_id, class_id, booking_number }.
 
 import { NextRequest, NextResponse } from 'next/server';
+import { usaPosicao } from '@/lib/club-formato'
 import { waitUntil } from '@vercel/functions';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { assinaturaWellhubValida } from '@/lib/wellhub/assinatura';
@@ -105,11 +106,11 @@ async function processarRequest(supabase: SupabaseClient, payload: any): Promise
   const classIdFinal = (slotMap as any).wellhub_class_id ?? classId;
 
   const { data: oc } = await supabase
-    .from('club_ocorrencias').select('id, club_aulas(tipo)').eq('id', ocorrenciaId).maybeSingle();
+    .from('club_ocorrencias').select('id, club_aulas(tipo, sem_posicao)').eq('id', ocorrenciaId).maybeSingle();
 
   // Running: escolhe uma posição (esteira/funcional) livre ALEATÓRIA. Sem posição livre → sem vaga.
   let posicao: string | null = null;
-  if ((oc as any)?.club_aulas?.tipo === 'running_funcional') {
+  if (usaPosicao((oc as any)?.club_aulas)) {
     const livres = await posicoesLivresClub(supabase, ocorrenciaId);
     const todas = 'erro' in livres ? [] : [...livres.esteira, ...livres.funcional];
     if (!todas.length) {
