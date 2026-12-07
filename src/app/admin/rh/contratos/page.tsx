@@ -2,7 +2,8 @@
 // RH › Contratos e saídas (etapa 3 da reformulação do RH, 03/12/2026).
 // - Vigência do contrato de estágio (início e fim), editável aqui.
 // - Saída do funcionário: só a data. A rescisão CLT é da contabilidade.
-// - Saída de coach continua na tela Coaches (lá tem o cálculo da rescisão).
+// - Saída de coach: a data também é registrada aqui (via /api/rh/pessoas); o cálculo
+//   da rescisão (aulas até a saída) continua na tela Coaches.
 // Só Ricardo e Ju.
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
@@ -104,9 +105,14 @@ export default function RhContratosPage() {
     setErro(null)
     // Data já passada (ou hoje): o cadastro é desativado junto. Data futura:
     // fica ativo até lá.
-    const dados: Record<string, any> = { data_desligamento: sData }
-    if (sData <= hojeStr()) dados.ativo = false
-    const { error } = await supabase.from('funcionarios').update(dados).eq('id', saindo.id)
+    let error: any = null
+    if (saindo.base === 'coaches') {
+      error = await saidaCoach(saindo.id, sData)
+    } else {
+      const dados: Record<string, any> = { data_desligamento: sData }
+      if (sData <= hojeStr()) dados.ativo = false
+      error = (await supabase.from('funcionarios').update(dados).eq('id', saindo.id)).error
+    }
     setSSalvando(false)
     if (error) {
       setErro('Não foi possível registrar a saída.')
@@ -117,9 +123,33 @@ export default function RhContratosPage() {
     carregar()
   }
 
+  // Coach: mesma coluna da tela Coaches (data_saida). Data já vencida bloqueia o
+  // acesso na hora, como lá; data futura fica para o cron diário.
+  async function saidaCoach(coachId: string, data: string | null): Promise<any> {
+    try {
+      const { data: s } = await supabase.auth.getSession()
+      const r = await fetch('/api/rh/pessoas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.session?.access_token || ''}` },
+        body: JSON.stringify({ acao: 'saida_coach', coach_id: coachId, data }),
+      })
+      if (!r.ok) return true
+      if (data && data < hojeStr()) {
+        await fetch('/api/coaches/encerrar-vencidos', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ coach_id: coachId }),
+        }).catch(() => {})
+      }
+      return null
+    } catch {
+      return true
+    }
+  }
+
   async function desfazerSaida(p: Pessoa) {
     if (!window.confirm(`Remover a data de saída de ${p.nome}?`)) return
-    const { error } = await supabase.from('funcionarios').update({ data_desligamento: null }).eq('id', p.id)
+    const error = p.base === 'coaches'
+      ? await saidaCoach(p.id, null)
+      : (await supabase.from('funcionarios').update({ data_desligamento: null }).eq('id', p.id)).error
     if (error) {
       setErro('Não foi possível remover a saída.')
       return
@@ -246,19 +276,17 @@ export default function RhContratosPage() {
                           )}
                         </td>
                         <td className="px-4 py-3">
-                          {p.base === 'coaches' ? (
-                            <div className="flex items-center gap-2">
-                              <span className="text-gray-600">{fmtData(p.saida)}</span>
-                              <Link href="/admin/coaches" className="inline-flex items-center gap-1 text-xs font-semibold text-[#ff2d9b] hover:underline">
-                                Tela Coaches <ExternalLink size={12} />
-                              </Link>
-                            </div>
-                          ) : p.saida ? (
-                            <div className="flex items-center gap-2">
+                          {p.saida ? (
+                            <div className="flex flex-wrap items-center gap-2">
                               <span className="text-gray-600">{fmtData(p.saida)}</span>
                               <button onClick={() => desfazerSaida(p)} className="text-xs font-semibold text-gray-400 hover:text-red-600">
                                 Remover
                               </button>
+                              {p.base === 'coaches' && (
+                                <Link href="/admin/coaches" className="inline-flex items-center gap-1 text-xs font-semibold text-[#ff2d9b] hover:underline">
+                                  Rescisão <ExternalLink size={12} />
+                                </Link>
+                              )}
                             </div>
                           ) : (
                             <button onClick={() => { setSData(hojeStr()); setSaindo(p) }}
@@ -285,10 +313,16 @@ export default function RhContratosPage() {
             <label className="mb-1 mt-4 block text-xs font-medium text-gray-500">Data de saída</label>
             <input type="date" value={sData} onChange={(e) => setSData(e.target.value)} className={`${selectCls} w-full`} />
             <p className="mt-3 text-xs text-gray-500">
-              {sData && sData <= hojeStr()
-                ? 'O cadastro é desativado agora e sai da próxima folha.'
-                : 'Data futura: o cadastro continua ativo até lá.'}
-              {' '}A rescisão é calculada pela contabilidade.
+              {saindo.base === 'coaches' ? (
+                <>A grade dele para no dia seguinte à data e o acesso é bloqueado junto. O cálculo da rescisão (aulas até a saída) fica na tela Coaches.</>
+              ) : (
+                <>
+                  {sData && sData <= hojeStr()
+                    ? 'O cadastro é desativado agora e sai da próxima folha.'
+                    : 'Data futura: o cadastro continua ativo até lá.'}
+                  {' '}A rescisão é calculada pela contabilidade.
+                </>
+              )}
             </p>
             <div className="mt-5 flex justify-end gap-2">
               <button onClick={() => setSaindo(null)} disabled={sSalvando} className="rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700">

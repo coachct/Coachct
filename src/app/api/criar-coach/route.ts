@@ -9,7 +9,7 @@ export async function POST(req: NextRequest) {
     if (erro) return erro
 
     const body = await req.json()
-    const { nome, email, senha, cpf, contrato, salario_fixo, cargo, valor_hora, adicional_por_aula, valor_cliente_aula } = body
+    const { nome, email, senha, cpf, contrato, salario_fixo, cargo, valor_hora, adicional_por_aula, valor_cliente_aula, data_inicio } = body
 
     if  (!nome || !email || !senha) {
       return NextResponse.json({ error: 'Campos obrigatórios faltando.' }, { status: 400 })
@@ -34,7 +34,9 @@ export async function POST(req: NextRequest) {
 
     const userId = authData.user.id
 
-    const { error: coachError } = await supabaseAdmin.from('coaches').insert({
+    // data_inicio é opcional (vem do cadastro em RH › Pessoas).
+    const inicioOk = typeof data_inicio === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data_inicio)
+    const { data: coachNovo, error: coachError } = await supabaseAdmin.from('coaches').insert({
       user_id: userId,
       nome, cpf, email,
       contrato: contrato || 'CLT',
@@ -44,7 +46,8 @@ export async function POST(req: NextRequest) {
       adicional_por_aula: adicional_por_aula || 0,
       valor_cliente_aula: valor_cliente_aula || 0,
       ativo: true,
-    })
+      ...(inicioOk ? { data_inicio } : {}),
+    }).select('id').single()
 
     if (coachError) {
       await supabaseAdmin.auth.admin.deleteUser(userId)
@@ -53,7 +56,7 @@ export async function POST(req: NextRequest) {
 
     await supabaseAdmin.from('perfis').update({ nome, role: 'coach' }).eq('id', userId)
 
-    return NextResponse.json({ success: true, userId })
+    return NextResponse.json({ success: true, userId, coachId: coachNovo?.id || null })
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 })
   }

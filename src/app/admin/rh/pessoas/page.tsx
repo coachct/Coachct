@@ -12,6 +12,7 @@ import { createClient } from '@/lib/supabase'
 import { podeVerRH } from '@/lib/rh'
 import { carregarPessoas, fmtData, TIPO_LABEL, TIPO_PLURAL, TIPO_COR, CASA_LABEL, type Pessoa, type Tipo, type Casa } from '@/lib/rh-pessoas'
 import { Users, ExternalLink, Plus } from 'lucide-react'
+import NovaPessoaModal from '@/components/rh/NovaPessoaModal'
 
 const supabase = createClient()
 
@@ -28,6 +29,7 @@ export default function RhPessoasPage() {
   const [fCasa, setFCasa] = useState<'todas' | Casa>('todas')
   const [fStatus, setFStatus] = useState<'ativos' | 'inativos' | 'todos'>('ativos')
   const [busca, setBusca] = useState('')
+  const [novaAberta, setNovaAberta] = useState(false)
 
   async function carregar() {
     setCarregando(true)
@@ -96,14 +98,12 @@ export default function RhPessoasPage() {
             <h1 className="text-xl font-bold text-gray-900">Pessoas</h1>
             <p className="text-sm text-gray-500">Toda a equipe em uma lista: professores, estagiários e funcionários</p>
           </div>
-          {/* O cadastro em si continua nas telas de origem (coaches e funcionários). */}
-          <Link href="/admin/coaches?novo=1" className="inline-flex items-center gap-2 rounded-xl bg-[#ff2d9b] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#e0277f]">
-            <Plus size={16} /> Novo professor ou estagiário
-          </Link>
-          <Link href="/admin/financeiro/funcionarios?novo=1" className="inline-flex items-center gap-2 rounded-xl border border-[#ff2d9b] bg-white px-4 py-2.5 text-sm font-semibold text-[#ff2d9b] transition hover:bg-[#ff2d9b]/5">
-            <Plus size={16} /> Novo funcionário
-          </Link>
+          <button onClick={() => setNovaAberta(true)} className="inline-flex items-center gap-2 rounded-xl bg-[#ff2d9b] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#e0277f]">
+            <Plus size={16} /> Nova pessoa
+          </button>
         </div>
+
+        {novaAberta && <NovaPessoaModal onFechar={() => setNovaAberta(false)} onCriado={carregar} />}
 
         {erro && (
           <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{erro}</div>
