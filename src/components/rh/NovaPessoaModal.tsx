@@ -216,11 +216,12 @@ export default function NovaPessoaModal({ onFechar, onCriado }: { onFechar: () =
               <div className="grid grid-cols-2 gap-3 rounded-xl bg-gray-50 p-4">
                 <div>
                   <label className={labelCls}>E-mail de acesso *</label>
-                  <input type="email" className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} />
+                  {/* autoComplete: sem isso o navegador preenche com o login de quem está cadastrando */}
+                  <input type="email" name="novo-acesso-email" autoComplete="off" className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} />
                 </div>
                 <div>
                   <label className={labelCls}>Senha inicial *</label>
-                  <input type="password" className={inputCls} value={senha} onChange={(e) => setSenha(e.target.value)} placeholder="Mínimo 6 caracteres" />
+                  <input type="password" name="novo-acesso-senha" autoComplete="new-password" className={inputCls} value={senha} onChange={(e) => setSenha(e.target.value)} placeholder="Mínimo 6 caracteres" />
                 </div>
                 {perfil === 'professor' ? (
                   <div>
