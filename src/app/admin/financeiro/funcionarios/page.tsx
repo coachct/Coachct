@@ -214,6 +214,12 @@ export default function FuncionariosPage() {
   const ativos = useMemo(() => funcionarios.filter((f) => f.ativo), [funcionarios])
   const ativosCount = ativos.length
 
+  // Vindo de RH › Pessoas ("Novo funcionário"): já abre o cadastro.
+  useEffect(() => {
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('novo') === '1') abrirNovo()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   // ---------------- Cadastro ----------------
   function abrirNovo() {
     setEditando(null)

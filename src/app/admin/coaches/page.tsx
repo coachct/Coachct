@@ -102,6 +102,8 @@ export default function CoachesPage() {
   const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro']
 
   useEffect(() => { loadCoaches(); carregarUnidades(); carregarVinculosUnidades() }, [])
+  // Vindo de RH › Pessoas ("Novo professor ou estagiário"): já abre o formulário.
+  useEffect(() => { if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('novo') === '1') setShowForm(true) }, [])
 
   // Vínculos coach↔unidade de todos os coaches (alimenta o filtro por unidade e o selo de unidades).
   async function carregarVinculosUnidades() {

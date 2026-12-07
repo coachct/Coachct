@@ -11,7 +11,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { createClient } from '@/lib/supabase'
 import { podeVerRH } from '@/lib/rh'
 import { carregarPessoas, fmtData, TIPO_LABEL, TIPO_PLURAL, TIPO_COR, CASA_LABEL, type Pessoa, type Tipo, type Casa } from '@/lib/rh-pessoas'
-import { Users, ExternalLink } from 'lucide-react'
+import { Users, ExternalLink, Plus } from 'lucide-react'
 
 const supabase = createClient()
 
@@ -88,14 +88,21 @@ export default function RhPessoasPage() {
   return (
     <div className="min-h-screen bg-[#f3f4f6] px-0 py-6 sm:px-8">
       <div className="mx-auto max-w-6xl">
-        <div className="mb-6 flex items-center gap-3">
+        <div className="mb-6 flex flex-wrap items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ff2d9b]/10 text-[#ff2d9b]">
             <Users size={20} />
           </div>
-          <div>
+          <div className="flex-1">
             <h1 className="text-xl font-bold text-gray-900">Pessoas</h1>
             <p className="text-sm text-gray-500">Toda a equipe em uma lista: professores, estagiários e funcionários</p>
           </div>
+          {/* O cadastro em si continua nas telas de origem (coaches e funcionários). */}
+          <Link href="/admin/coaches?novo=1" className="inline-flex items-center gap-2 rounded-xl bg-[#ff2d9b] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#e0277f]">
+            <Plus size={16} /> Novo professor ou estagiário
+          </Link>
+          <Link href="/admin/financeiro/funcionarios?novo=1" className="inline-flex items-center gap-2 rounded-xl border border-[#ff2d9b] bg-white px-4 py-2.5 text-sm font-semibold text-[#ff2d9b] transition hover:bg-[#ff2d9b]/5">
+            <Plus size={16} /> Novo funcionário
+          </Link>
         </div>
 
         {erro && (
