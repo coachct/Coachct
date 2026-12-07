@@ -20,7 +20,7 @@ import { avisoPinheirosEncerradaBot, semPinheirosAtiva, respostaPinheirosEncerra
 import { hojeSP } from '@/lib/tempo'
 // Mesmas travas determinísticas do WhatsApp (piso de 100%): o Instagram era um cérebro
 // separado SEM nenhuma trava, então lamento/concordância/promessa vazavam. Aplicadas na saída.
-import { semLamentacao, semCanalExterno, semJanelaInventada, semAdmitirCulpaCancel, semPrazoRelogioCancel, semRestricaoGoldClub, semValidacaoRetroativa, resgatarHybrid, semEsquecerHybrid, semInventarVerificacao, semTransferirCredito } from '@/lib/whatsapp/agente'
+import { semLamentacao, semCanalExterno, semJanelaInventada, semAdmitirCulpaCancel, semPrazoRelogioCancel, semRestricaoGoldClub, semValidacaoRetroativa, resgatarHybrid, semEsquecerHybrid, semInventarVerificacao, semTransferirCredito, semNegarUnidadeNossa } from '@/lib/whatsapp/agente'
 import { diasHybridPrompt } from '@/lib/hibrido'
 
 const MODELO = 'claude-sonnet-4-6'
@@ -147,6 +147,7 @@ NUNCA explique a sua limitação: nada de "isso não dá pra fazer aqui no Direc
 
 # Endereços das unidades
 ${enderecosTxt}
+REGRA (nunca erre): se a pessoa citar uma RUA ou BAIRRO (ex.: "Fiandeiras", "Itaim", "Cardoso de Melo", "Vila Olímpia"), CONFIRA na lista acima antes de responder — Rua Fiandeiras / Itaim Bibi = Just CT; Av. Cardoso de Melo / Vila Olímpia = JustClub. É PROIBIDO dizer "a gente não tem unidade aí/nessa rua" sem checar: se bater com um endereço nosso, confirme e dê o endereço certo. Só negue um local que REALMENTE não é nosso.
 
 # Base de conhecimento (fonte para dúvidas gerais)
 ${faqTxt}`
@@ -246,7 +247,7 @@ export async function responderInstagram(params: {
     // Passada final determinística (mesmo piso do WhatsApp): corta lamento, concordância/
     // participação no drama e promessa da equipe ("vou garantir que chegue", "faz total
     // sentido", "merece atenção"...) antes de enviar.
-    const limpo = semEsquecerHybrid(semTransferirCredito(semInventarVerificacao(semPinheirosAtiva(semLamentacao(semCanalExterno(semValidacaoRetroativa(semRestricaoGoldClub(semPrazoRelogioCancel(semAdmitirCulpaCancel(semJanelaInventada(texto))))))))))).trim()
+    const limpo = semEsquecerHybrid(semNegarUnidadeNossa(semTransferirCredito(semInventarVerificacao(semPinheirosAtiva(semLamentacao(semCanalExterno(semValidacaoRetroativa(semRestricaoGoldClub(semPrazoRelogioCancel(semAdmitirCulpaCancel(semJanelaInventada(texto)))))))))))).trim()
     return resgatarHybrid(mensagem, limpo || `Pode mandar de novo? 😊 Se preferir um atendimento completo, chama no WhatsApp 👉 ${WHATSAPP_LINK}`, historico)
   }
 

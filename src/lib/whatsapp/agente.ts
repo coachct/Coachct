@@ -259,6 +259,38 @@ export function semTransferirCredito(texto: string): string {
   return limpo.length >= 15 ? limpo : FALLBACK_SEM_TRANSF
 }
 
+// TRAVA DETERMINÍSTICA: o bot NEGA ter unidade num endereço/bairro que É NOSSO (caso real 07/12:
+// cliente perguntou da unidade "na Rua Fiandeiras" e o bot respondeu "a gente não tem unidade em
+// Fiandeiras" — sendo que o Just CT FICA na Rua Fiandeiras, 392, Itaim Bibi). Confabulação de
+// negativa. Corta, frase por frase, a NEGAÇÃO de unidade que cita um local nosso (Fiandeiras/Itaim
+// = Just CT; Cardoso de Melo/Vila Olímpia = JustClub VO) e injeta o endereço certo no fim. Pinheiros
+// fica FORA (encerrou 28/11). Preserva o resto da resposta (ex.: "a gente tem unidades no Just CT...").
+const RE_NEGA_UNIDADE = /n[ãa]o\s+(tem|temos|t[êe]m|possu[íi]\w*|h[áa])\s+(nenhuma\s+|uma\s+|a\s+)?unidade|n[ãa]o\s+(fica|ficamos|estamos|somos|atendemos)\s+(em|no|na|l[áa]|a[íi])|unidade[^.!?\n]{0,25}n[ãa]o\s+(existe|tem|temos|fica)/i
+const RE_LOCAL_JUSTCT = /fiandeiras|itaim/i
+const RE_LOCAL_VO = /cardoso\s+de\s+melo|vila\s+ol[íi]mpi/i
+const ENDERECO_JUSTCT = 'O Just CT fica na Rua Fiandeiras, 392 — Itaim Bibi (São Paulo) 😊'
+const ENDERECO_VO = 'O JustClub Vila Olímpia fica na Av. Dr. Cardoso de Melo, 1337 — Vila Olímpia (São Paulo) 😊'
+export function semNegarUnidadeNossa(texto: string): string {
+  const t = String(texto || '')
+  if (!RE_NEGA_UNIDADE.test(t) || !(RE_LOCAL_JUSTCT.test(t) || RE_LOCAL_VO.test(t))) return t
+  let injetaCT = false
+  let injetaVO = false
+  const linhas = t.split('\n').map((linha) => {
+    if (!RE_NEGA_UNIDADE.test(linha)) return linha
+    const mantidas = linha.split(/(?<=[.!?…])\s+/).filter((f) => {
+      const negaLocal = RE_NEGA_UNIDADE.test(f) && (RE_LOCAL_JUSTCT.test(f) || RE_LOCAL_VO.test(f))
+      if (negaLocal && RE_LOCAL_JUSTCT.test(f)) injetaCT = true
+      if (negaLocal && RE_LOCAL_VO.test(f)) injetaVO = true
+      return !negaLocal
+    })
+    return mantidas.join(' ').replace(/[ \t]+/g, ' ').trim()
+  })
+  if (!injetaCT && !injetaVO) return t
+  const base = linhas.map((l) => (/[A-Za-zÀ-ÿ0-9]/.test(l) ? l : '')).join('\n').replace(/\n{3,}/g, '\n\n').trim()
+  const add = [injetaCT ? ENDERECO_JUSTCT : '', injetaVO ? ENDERECO_VO : ''].filter(Boolean).join('\n')
+  return base.length >= 10 ? base + '\n\n' + add : add
+}
+
 // TRAVA DETERMINÍSTICA: NUNCA deixar o cliente ver que o bot "não sabe/não tem" (o Ricardo
 // pediu — fica feio). Corta frases de ignorância ("não tenho essa informação aqui", "não
 // tenho certeza", "não quero te passar errado", "não sei te confirmar"). Se sobrar algo útil
@@ -297,12 +329,23 @@ const RE_DEFLEXAO_INFO = /equipe\s+te\s+(responde|retorna)|time\s+te\s+(responde
 const RE_NEGA_PARCEIRO = /(n[ãa]o\s+(est[áa]|esta)\s+integrad|ainda\s+n[ãa]o\s+(aceita|est[áa]|tem|funciona|d[áa]|integr|dispon)|n[ãa]o\s+aceita|n[ãa]o\s+(d[áa]|da)\s+(pra\s+)?(fazer|usar|reservar|agendar|marcar)\s+(pel|pelo|com|no|na|via)|n[ãa]o\s+(est[áa]|esta|funciona)\s+(dispon[íi]vel\s+)?(n|pel|pelo|via|com\s+os?)\s*(app|parceir|gympass|wellhub))[^.\n]{0,45}(gympass|wellhub|total\s*pass|class\s*pass|apps?\s+parceir|parceir)|s[óo]\s+(d[áa]|da)\s+pra?\s+reservar\s+(direto\s+)?pel[oa]\s+(nosso\s+)?site/i
 const copyHybridParceiro = () => 'Aceita sim! 🔥 O Running & Hybrid funciona com as MESMAS regras das outras aulas do Club: aceita normalmente Wellhub/Gympass, TotalPass e ClassPass, igual ao Running + Funcional. É a nossa modalidade nova — corrida intervalada com funcional e equipamentos de treino híbrido (estilo HYROX), do iniciante ao avançado 💪\n\n' + diasHybridCopy() + ' Pra treinar é só reservar pela grade no site 👉 https://www.justclubct.com.br/aulas 😊'
 const copyHybridGeral = () => 'Sim, é no estilo HYROX! 🔥 O Running & Hybrid é a nossa modalidade nova do Club: corrida intervalada com funcional e equipamentos de treino híbrido (SkiErg, remo, sled, wall ball, sandbag), focada em performance. Serve do iniciante ao avançado — a intensidade fica com você 💪\n\n' + diasHybridCopy() + ' Aceita normalmente Wellhub/Gympass, TotalPass e ClassPass, igual às outras aulas do Club. Pra treinar é só reservar pela grade no site 👉 https://www.justclubct.com.br/aulas 😊'
+// NEGOU A PRÓPRIA MODALIDADE (pior caso, regressão 07/12): a resposta AFIRMA que NÃO existe / NÃO
+// temos a modalidade (Hyrox / Running & Hybrid) — "a gente não tem uma modalidade chamada 'Running
+// & Hybrid'", "não temos Hyrox", "não está na nossa grade". SEMPRE errado: o Running & Hybrid É
+// modalidade fixa do Club (estilo Hyrox). EXCEÇÃO: se a resposta JÁ AFIRMA o Hybrid (negou só o
+// nome "Hyrox" mas emendou "e tem também o Running & Hybrid, nossa modalidade nova") → deixa passar,
+// já está certa. Caso real: cliente confirmou "Running & Hybrid, isso" e o bot negou + escalou.
+const RE_NEGA_HYBRID = /n[ãa]o\s+(tem|temos|t[êe]m|existe|possu[íi]\w*|h[áa]|rola)\s+(uma?\s+|essa\s+|esse\s+|a\s+|o\s+|nenhum[ao]?\s+)?(modalidade|aula|treino|grade|op[çc][ãa]o)\s+(chamad|de\b|do\b|que|com|assim|dess[ae]|igual|no\s+estilo|hyrox|h[íi]brid|hybrid)|n[ãa]o\s+(temos|tem|existe|t[êe]m)[^.!?\n]{0,25}(hyrox|h[íi]brid|hybrid)|(hyrox|h[íi]brid|hybrid)[^.!?\n]{0,30}n[ãa]o\s+(existe|faz\s+parte|est[áa]\s+na\s+(nossa\s+)?grade|t[áa]\s+na\s+grade)/i
+const RE_AFIRMA_HYBRID = /(temos|tem|oferecemos|existe|rola)\s+(sim\s+)?(o\s+|a\s+)?(running\s*&\s*hybr|h[íi]brid|hybrid)\b(?!\s*['"’]?\s*(na|,|\.))|e\s+tem\s+tamb[ée]m\s+o?\s*(running\s*&|h[íi]brid|hybrid)|(running\s*&\s*hybr|h[íi]brid|hybrid)[^.!?\n]{0,25}(nossa\s+)?modalidade\s+nova|modalidade\s+nova\s*\(estilo/i
 export function resgatarHybrid(mensagem: string, textoFinal: string, historico?: Array<{ content?: string }>): string {
   const msg = String(mensagem || '')
   const txt = String(textoFinal || '')
   const histTxt = (historico || []).slice(-4).map((t) => String(t?.content || '')).join('\n')
   // Negou parceiro: basta o assunto ser Hybrid em QUALQUER lugar (mensagem, histórico ou resposta).
   if (RE_NEGA_PARCEIRO.test(txt) && (RE_PERGUNTA_HYBRID.test(msg) || RE_PERGUNTA_HYBRID.test(histTxt) || RE_PERGUNTA_HYBRID.test(txt))) return copyHybridParceiro()
+  // Negou a própria modalidade (Hyrox / Running & Hybrid NÃO existe) e NÃO afirmou o Hybrid em
+  // lugar nenhum → sempre errado, troca pela copy que explica a modalidade.
+  if (RE_NEGA_HYBRID.test(txt) && !RE_AFIRMA_HYBRID.test(txt) && (RE_PERGUNTA_HYBRID.test(msg) || RE_PERGUNTA_HYBRID.test(histTxt) || RE_PERGUNTA_HYBRID.test(txt))) return copyHybridGeral()
   // Deflectou: pergunta atual (ou a própria resposta) é sobre Hybrid — não uso histórico aqui pra
   // não sequestrar uma deflexão legítima de outro assunto dentro de uma thread que tocou no Hybrid.
   if (RE_DEFLEXAO_INFO.test(txt) && (RE_PERGUNTA_HYBRID.test(msg) || RE_PERGUNTA_HYBRID.test(txt))) return copyHybridGeral()
@@ -439,7 +482,7 @@ export function semValidacaoRetroativa(texto: string): string {
 
 /** Passada determinística final aplicada a TODA resposta enviada ao cliente. */
 function finalizarTexto(texto: string, contextoCancel = false): string {
-  return semEsquecerHybrid(semTransferirCredito(semInventarVerificacao(semPinheirosAtiva(semLamentacao(semRevelarIgnorancia(garantirLinkPlanos(semCanalExterno(semTelefoneInventado(limparMecanicaCancel(semValidacaoRetroativa(semRestricaoGoldClub(semPrazoRelogioCancel(semAdmitirCulpaCancel(semJanelaInventada(texto))))), contextoCancel))))))))))
+  return semEsquecerHybrid(semNegarUnidadeNossa(semTransferirCredito(semInventarVerificacao(semPinheirosAtiva(semLamentacao(semRevelarIgnorancia(garantirLinkPlanos(semCanalExterno(semTelefoneInventado(limparMecanicaCancel(semValidacaoRetroativa(semRestricaoGoldClub(semPrazoRelogioCancel(semAdmitirCulpaCancel(semJanelaInventada(texto))))), contextoCancel)))))))))))
 }
 
 // TRAVA DETERMINÍSTICA: NUNCA falar de multa NEM de cartão (garantia) se o cliente não
@@ -912,6 +955,7 @@ Nunca apresente pacote de treino, nem os planos Semestral/Anual Just CT, como se
 
 # Endereços das unidades
 ${enderecosTxt}
+REGRA (nunca erre): se a pessoa citar uma RUA ou BAIRRO (ex.: "Fiandeiras", "Itaim", "Cardoso de Melo", "Vila Olímpia"), CONFIRA na lista acima antes de responder — Rua Fiandeiras / Itaim Bibi = Just CT; Av. Cardoso de Melo / Vila Olímpia = JustClub. É PROIBIDO dizer "a gente não tem unidade aí/nessa rua" sem checar: se bater com um endereço nosso, confirme e dê o endereço certo. Só negue um local que REALMENTE não é nosso.
 
 # Base de conhecimento (use como fonte para dúvidas gerais)
 ${faqTxt}
