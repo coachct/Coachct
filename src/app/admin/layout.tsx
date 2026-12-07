@@ -153,6 +153,7 @@ const nav = [
     children: [
       { label: 'Treinos',    href: '/ju/hibrido' },
       { label: 'Calendário', href: '/ju/hibrido/calendario' },
+      { label: 'Running + Funcional (TV)', href: '/ju/running-funcional' },
     ],
   },
   {

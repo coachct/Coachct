@@ -13,6 +13,14 @@ const nav = [
       { label: 'TV da sala', href: '/hibrido-tv' },
     ],
   },
+  // Running + Funcional: treinos em blocos para a TV (teste desde 09/12)
+  {
+    label: 'Running + Funcional',
+    children: [
+      { label: 'Treinos da TV', href: '/ju/running-funcional' },
+      { label: 'TV da sala', href: '/running-tv' },
+    ],
+  },
   { label: 'Trocar senha', href: '/trocar-senha' },
 ]
 
