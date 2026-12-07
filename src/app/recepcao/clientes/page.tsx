@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useRef, useState, Suspense } from 'react'
 import { createClient } from '@/lib/supabase'
+import { filtroBuscaClientes } from '@/lib/busca-clientes'
 import { gradeExtraDoDia, coachesComFixaSubstituida } from '@/lib/grade'
 import { coachesFdsPorHora } from '@/lib/fds-ct'
 import { escalaFdsValida } from '@/lib/escala-fds-valida'
@@ -258,7 +259,7 @@ function RecepcaoClientesPageInner() {
   async function buscarClientes() {
     setLoadingClientes(true)
     const { data } = await supabase.from('clientes').select('*')
-      .or(`nome.ilike.%${busca}%,cpf.ilike.%${busca}%,email.ilike.%${busca}%`)
+      .or(filtroBuscaClientes(busca))
       .order('nome').limit(20)
     setClientes(data || [])
     setLoadingClientes(false)
