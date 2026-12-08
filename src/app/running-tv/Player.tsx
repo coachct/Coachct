@@ -101,7 +101,7 @@ export default function PlayerRF({ treino: t, onFechar, cabecalho }: { treino: T
           if (prox >= segs.length) { setRodando(false); setRestante(0); bip.tocar(660, 700); return prox }
           fimEm.current += segs[prox].dur * 1000
           setRestante(fimEm.current - Date.now())
-          bip.tocar(segs[prox].tipo === 'troca' ? 660 : 990, 450)
+          bip.tocar(segs[prox].tipo === 'troca' ? 660 : segs[prox].tipo === 'intervalo' ? 520 : 990, 450)
           return prox
         })
       } else {
@@ -213,7 +213,7 @@ export default function PlayerRF({ treino: t, onFechar, cabecalho }: { treino: T
   const seg1 = Math.ceil(restante / 1000)
   const proximo = segs[idx + 1]
   const piscando = seg1 <= 3 && rodando
-  const corRelogio = piscando ? 'text-[#ff8a9a] animate-pulse' : !seg ? '' : seg.tipo === 'troca' ? 'text-[#ffd27a]' : seg.tipo === 'bloco' ? 'text-[#ff2d9b]' : 'text-[#f2f2f4]'
+  const corRelogio = piscando ? 'text-[#ff8a9a] animate-pulse' : !seg ? '' : seg.tipo === 'troca' ? 'text-[#ffd27a]' : seg.tipo === 'intervalo' ? 'text-[#7ff0bd]' : seg.tipo === 'bloco' ? 'text-[#ff2d9b]' : 'text-[#f2f2f4]'
   const aSeguir = proximo ? `A seguir: ${resumoProximo(proximo)}` : ''
 
   return (
@@ -264,6 +264,21 @@ export default function PlayerRF({ treino: t, onFechar, cabecalho }: { treino: T
             <div className={`${G} font-bold leading-none tabular-nums text-[calc(var(--u)*22)] ${corRelogio}`}>{mmss(seg1)}</div>
           </div>
           {aSeguir && <div className="text-center text-[calc(var(--u)*2.2)] text-[#d4d4d8]">{aSeguir}</div>}
+        </>
+      ) : seg.tipo === 'intervalo' ? (
+        <>
+          {/* Intervalo entre blocos: relógio + o próximo bloco na tela para o coach explicar */}
+          <div className="flex items-center justify-between gap-[calc(var(--u)*2)]">
+            <div className="flex items-center gap-[calc(var(--u)*1.6)]">
+              <span className="text-[calc(var(--u)*3.4)] font-semibold tracking-[0.12em] uppercase text-[#7ff0bd]">Intervalo</span>
+              <span className="px-[calc(var(--u)*1.4)] py-[calc(var(--u)*0.5)] rounded-full bg-[#0f2a1e] border border-[#7ff0bd] text-[#7ff0bd] text-[calc(var(--u)*2.2)] font-semibold whitespace-nowrap">Próximo: Bloco {seg.bloco + 1}</span>
+            </div>
+            <div className={`${G} font-bold leading-none tabular-nums text-[calc(var(--u)*10)] ${corRelogio}`}>{mmss(seg1)}</div>
+          </div>
+          <div className="flex-1 min-h-0 flex flex-col rounded-[calc(var(--u)*1.4)] border-2 border-[#2a2a31] bg-[#16161a] p-[calc(var(--u)*2)]">
+            <TextoQueEnche texto={t.blocos[seg.bloco]?.exercicios || '—'} className="text-white font-bold" max={0.2} />
+          </div>
+          {aSeguir && <div className="text-center text-[calc(var(--u)*1.6)] text-[#a1a1aa]">{aSeguir}</div>}
         </>
       ) : seg.tipo === 'explicacao' && t.blocos.length ? (
         <>
@@ -345,6 +360,7 @@ function tituloSeg(seg: SegRF, t: TreinoRF) {
   if (seg.tipo === 'aquecimento') return 'Abertura · aquecimento'
   if (seg.tipo === 'explicacao') return 'Abertura · explicação'
   if (seg.tipo === 'troca') return `Bloco ${seg.bloco + 1} de ${t.blocos.length} · troca`
+  if (seg.tipo === 'intervalo') return `Intervalo · a seguir Bloco ${seg.bloco + 1} de ${t.blocos.length}`
   return `Bloco ${seg.bloco + 1} de ${t.blocos.length} · ${seg.vez}ª vez de 2`
 }
 
@@ -352,6 +368,7 @@ function resumoProximo(seg: SegRF) {
   if (seg.tipo === 'aquecimento') return `Aquecimento ${mmss(seg.dur)}`
   if (seg.tipo === 'explicacao') return `Explicação ${mmss(seg.dur)}`
   if (seg.tipo === 'troca') return `troca ${mmss(seg.dur)}`
+  if (seg.tipo === 'intervalo') return `intervalo ${mmss(seg.dur)}`
   return `Bloco ${seg.bloco + 1} · ${seg.vez}ª vez · ${mmss(seg.dur)}`
 }
 

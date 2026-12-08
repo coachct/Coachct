@@ -114,11 +114,16 @@ export default function EditorRunningFuncional({ id }: { id?: string }) {
         <div className="flex items-end justify-between gap-3 flex-wrap">
           <div>
             <h2 className={`${cls.titulo} text-lg font-semibold m-0`}>Blocos</h2>
-            <div className={`${cls.muted} text-xs mt-1`}>Cada bloco aparece 2 vezes na TV, com a troca no meio. O tempo é o de uma vez.</div>
+            <div className={`${cls.muted} text-xs mt-1`}>Cada bloco aparece 2 vezes na TV, com a troca no meio. O tempo é o de uma vez. Entre um bloco e outro entra o intervalo, com o próximo bloco na tela.</div>
           </div>
-          <label className={`${cls.label} w-[150px]`}>Troca no meio do bloco
-            <TempoInput valor={t.transicao_seg} onChange={v => set('transicao_seg', v)} ariaLabel="Tempo da troca" />
-          </label>
+          <div className="flex items-end gap-3">
+            <label className={`${cls.label} w-[150px]`}>Troca no meio do bloco
+              <TempoInput valor={t.transicao_seg} onChange={v => set('transicao_seg', v)} ariaLabel="Tempo da troca" />
+            </label>
+            <label className={`${cls.label} w-[150px]`}>Intervalo entre blocos
+              <TempoInput valor={t.intervalo_seg} onChange={v => set('intervalo_seg', v)} ariaLabel="Tempo do intervalo entre blocos" />
+            </label>
+          </div>
         </div>
 
         {t.blocos.map((b, i) => (
@@ -149,7 +154,7 @@ export default function EditorRunningFuncional({ id }: { id?: string }) {
       </div>
 
       <div className={`${cls.card} p-5 flex items-center justify-between`}>
-        <span className={cls.muted}>Tempo total na TV (aquecimento, explicação, blocos 2 vezes e trocas)</span>
+        <span className={cls.muted}>Tempo total na TV (aquecimento, explicação, blocos 2 vezes, trocas e intervalos)</span>
         <span className={`${cls.titulo} text-2xl font-bold tabular-nums`}>{mmss(totalRF(t))}</span>
       </div>
     </div>

@@ -17,6 +17,7 @@ export interface TreinoRF {
   explicacao_desc: string
   explicacao_seg: number
   transicao_seg: number
+  intervalo_seg: number
   blocos: BlocoRF[]
 }
 
@@ -25,14 +26,19 @@ export type SegRF =
   | { tipo: 'explicacao'; dur: number; desc: string }
   | { tipo: 'bloco'; dur: number; bloco: number; vez: 1 | 2 }
   | { tipo: 'troca'; dur: number; bloco: number }
+  | { tipo: 'intervalo'; dur: number; bloco: number }
 
-// Aula inteira: abertura e, para cada bloco, 1ª vez → troca → 2ª vez. Entre um bloco e outro não tem troca.
+// Aula inteira: abertura e, para cada bloco, 1ª vez → troca → 2ª vez. Entre um bloco e outro entra o intervalo
+// (para explicar o próximo bloco); depois do último bloco não tem intervalo.
 export function linhaRF(t: TreinoRF): SegRF[] {
   const out: SegRF[] = []
   if (t.aquecimento_seg > 0) out.push({ tipo: 'aquecimento', dur: t.aquecimento_seg, desc: t.aquecimento_desc })
   if (t.explicacao_seg > 0) out.push({ tipo: 'explicacao', dur: t.explicacao_seg, desc: t.explicacao_desc })
+  let teveBloco = false
   t.blocos.forEach((b, bi) => {
     if (b.duracao_seg <= 0) return
+    if (teveBloco && t.intervalo_seg > 0) out.push({ tipo: 'intervalo', dur: t.intervalo_seg, bloco: bi })
+    teveBloco = true
     out.push({ tipo: 'bloco', dur: b.duracao_seg, bloco: bi, vez: 1 })
     if (t.transicao_seg > 0) out.push({ tipo: 'troca', dur: t.transicao_seg, bloco: bi })
     out.push({ tipo: 'bloco', dur: b.duracao_seg, bloco: bi, vez: 2 })
@@ -43,7 +49,7 @@ export function linhaRF(t: TreinoRF): SegRF[] {
 export const totalRF = (t: TreinoRF) => linhaRF(t).reduce((s, x) => s + x.dur, 0)
 
 export function treinoRFVazio(): TreinoRF {
-  return { id: null, nome: '', aquecimento_desc: '', aquecimento_seg: 0, explicacao_desc: '', explicacao_seg: 0, transicao_seg: 0, blocos: [blocoRFVazio()] }
+  return { id: null, nome: '', aquecimento_desc: '', aquecimento_seg: 0, explicacao_desc: '', explicacao_seg: 0, transicao_seg: 0, intervalo_seg: 0, blocos: [blocoRFVazio()] }
 }
 
 export const blocoRFVazio = (): BlocoRF => ({ id: novoId(), exercicios: '', duracao_seg: 0 })
@@ -59,6 +65,7 @@ export function treinoRFDoBanco(r: any): TreinoRF {
     explicacao_desc: txt(r.explicacao_desc),
     explicacao_seg: r.explicacao_seg || 0,
     transicao_seg: r.transicao_seg || 0,
+    intervalo_seg: r.intervalo_seg || 0,
     blocos: (Array.isArray(r.blocos) ? r.blocos : []).map((b: any) => ({
       id: txt(b.id) || novoId(),
       exercicios: txt(b.exercicios),
@@ -90,6 +97,7 @@ export async function salvarTreinoRF(supabase: any, t: TreinoRF): Promise<{ id: 
     explicacao_desc: t.explicacao_desc.trim() || null,
     explicacao_seg: t.explicacao_seg,
     transicao_seg: t.transicao_seg,
+    intervalo_seg: t.intervalo_seg,
     blocos: t.blocos.map(b => ({ id: b.id, exercicios: b.exercicios.trim(), duracao_seg: b.duracao_seg })),
     atualizado_em: new Date().toISOString(),
   }
