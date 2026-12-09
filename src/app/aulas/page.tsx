@@ -199,15 +199,26 @@ function AulasPageInner() {
     return `${p(d.getDate())}/${p(d.getMonth() + 1)} às ${d.getHours()}hr`
   }
   function textoAbertura(oc: any): string {
+    if (!prefAbreEm[oc?.id] && antesDaLiberacaoExtra(oc)) {
+      // Dia que entra na janela normal (14 dias) antes de 10/12 19h abre à meia-noite desse dia
+      const d = new Date(oc.data + 'T12:00:00'); d.setDate(d.getDate() - 13)
+      const p = (n: number) => String(n).padStart(2, '0')
+      if (new Date(dataLocalStr(d) + 'T00:00:00-03:00').getTime() < new Date(LIBERACAO_EXTRA.desde).getTime()) return `Reservas abertas em ${p(d.getDate())}/${p(d.getMonth() + 1)}`
+      return `Reservas abertas em ${fmtDiaHora(LIBERACAO_EXTRA.desde)}`
+    }
     const abre = prefAbreEm[oc?.id]
     return abre ? `Reservas abertas em ${fmtDiaHora(abre)}` : 'Em breve'
+  }
+  // Dia já visível pela liberação extra, mas depois da janela normal de 14 dias e antes de 10/12 19h
+  function antesDaLiberacaoExtra(oc: any): boolean {
+    return !!oc?.data && oc.data > limiteNormal && !extraAtiva
   }
   // Na hora da abertura a tela troca sozinha o aviso pelo botão (quem ficou esperando com a página aberta
   // não precisa recarregar) e recarrega a lista para mostrar as vagas atualizadas.
   const [, setTique] = useState(0)
   useEffect(() => {
     const agora = Date.now()
-    const proximas = Object.values(prefAbreEm).map(s => new Date(s).getTime()).filter(t => t > agora)
+    const proximas = [...Object.values(prefAbreEm), LIBERACAO_EXTRA.desde].map(s => new Date(s).getTime()).filter(t => t > agora)
     if (!proximas.length) return
     const espera = Math.min(...proximas) - agora + 500
     if (espera > 24 * 3600 * 1000) return
@@ -218,6 +229,7 @@ function AulasPageInner() {
     return () => clearTimeout(tm)
   })
   function reservaAindaFechada(oc: any): boolean {
+    if (antesDaLiberacaoExtra(oc)) return true
     const abre = prefAbreEm[oc?.id]
     return !!abre && Date.now() < new Date(abre).getTime()
   }
@@ -267,15 +279,14 @@ function AulasPageInner() {
     const d = dataHojeSP(); d.setDate(d.getDate() + semanaOffset * 7 + i); return d
   })
   // Até onde a grade vai: normal = 14 dias (hoje + 13). Liberação extra pontual (Ricardo, 09/12/2026):
-  // a partir de 10/12 19h a grade vai até 25/12 (libera 24/12 e mostra o Hybrid de 25/12).
+  // a grade já MOSTRA até 25/12 (Ricardo, 09/12); dias depois da janela normal só ficam reserváveis a partir
+  // de 10/12 19h (até lá o botão mostra "Reservas abertas em 10/12 às 19hr"). Assim 23/12 abre normal à
+  // meia-noite, 24/12 às 19h de 10/12 e 25/12 segue a janela própria (club_preferencia_janela).
   // Dias depois do limite ficam sem aulas; quando o limite normal passar de 25/12 isto não muda nada.
   const LIBERACAO_EXTRA = { ate: '2026-12-25', desde: '2026-12-10T19:00:00-03:00' }
-  const limiteGrade = (() => {
-    const d = dataHojeSP(); d.setDate(d.getDate() + 13)
-    const normal = dataLocalStr(d)
-    const extraAtiva = Date.now() >= new Date(LIBERACAO_EXTRA.desde).getTime()
-    return extraAtiva && LIBERACAO_EXTRA.ate > normal ? LIBERACAO_EXTRA.ate : normal
-  })()
+  const limiteNormal = (() => { const d = dataHojeSP(); d.setDate(d.getDate() + 13); return dataLocalStr(d) })()
+  const extraAtiva = Date.now() >= new Date(LIBERACAO_EXTRA.desde).getTime()
+  const limiteGrade = LIBERACAO_EXTRA.ate > limiteNormal ? LIBERACAO_EXTRA.ate : limiteNormal
   const maxSemanaOffset = Math.floor(
     (new Date(limiteGrade + 'T12:00:00').getTime() - new Date(hojeSP() + 'T12:00:00').getTime()) / 86400000 / 7)
   const dataSel    = diasSemana[diaSel]
