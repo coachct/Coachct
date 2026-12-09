@@ -1761,6 +1761,14 @@ export async function responderInfo(params: {
     ]
     return { texto: variacoesGratis[Math.floor(Math.random() * variacoesGratis.length)] }
   }
+  // INSTAGRAM (pergunta específica): o cliente pede o nosso Instagram/perfil/rede social e o bot
+  // caía no fallback da equipe por não ter esse dado (caso real 09/12). Curto-circuito: responde
+  // direto o @justclub.ct. Dispara só quando a mensagem ATUAL cita instagram/insta/arroba/rede
+  // social E é um PEDIDO (qual/me passa/link/perfil/segue/por favor/?). Determinístico pra não
+  // deflectar um dado simples que a gente tem.
+  if (!temImagem && /(instagram|\binsta\b|\barroba\b|rede[s]?\s+soci)/i.test(mensagem) && /(qual|quais|que[\s´']|\btem\b|\bt[eê]m\b|me\s+(passa|manda|d[áa]|diz|informa|fala|mostra)|poderia|pode\s|onde|segu[ei]|link|perfil|\?|por\s+favor|informa|acha?r)/i.test(mensagem) && !/(promo[çc]|vale\b|cancel|reserv|hor[áa]rio|\baula\b|pre[çc]o|\bvalor|multa|pagam|plano|desconto|cupom|\bvaga|black|check[\s-]?in|reembols|estorn)/i.test(mensagem)) {
+    return { texto: 'Nosso Instagram é o @justclub.ct 😊 Segue a gente lá 👉 https://www.instagram.com/justclub.ct/' }
+  }
   // FECHAMENTO DE PINHEIROS (28/11): curto-circuito determinístico. Responde a info padrão na
   // 1ª pergunta e fica em silêncio ('') na insistência — nunca promete equipe nem dá motivo.
   const pinResp = respostaPinheirosEncerrada(mensagem, historico)
@@ -1805,6 +1813,7 @@ Você SÓ pode afirmar o que está na BASE DE CONHECIMENTO abaixo ou o que veio 
 
 # NUNCA mande LIGAR, dar TELEFONE, nem ir à RECEPÇÃO pra se informar (REGRA — nunca erre)
 A gente NÃO tem telefone de contato — "ligar", "telefone", "por telefone" NÃO EXISTE, nunca ofereça. E NÃO mande a pessoa "passar na recepção", "ir na recepção pra saber/perguntar", "eles te informam na hora". Se você não tem a informação, a resposta é UMA: essa você não tem aí e a NOSSA EQUIPE responde em breve por aqui — e PARA. (A única vez que a recepção é citada é OBJETO ESQUECIDO, que fica guardado lá pra retirar.)
+- INSTAGRAM (a gente TEM, responda na hora): nosso Instagram é o **@justclub.ct** → https://www.instagram.com/justclub.ct/ . Se pedirem o Instagram/perfil/rede social, passe esse @ direto — NUNCA caia no "a equipe te responde" pra isso.
 
 # VOCÊ CONSULTA (leitura), mas NÃO EXECUTA AÇÃO (o coração da coisa)
 AÇÕES — reservar, cancelar, trocar/remarcar aula, comprar, ativar plano, cadastrar cartão — o CLIENTE faz sozinho no site. Você NUNCA executa isso, NÃO faz lógica de prazo/fila/vaga/multa pra decidir "dá ou não dá": informa a regra e aponta o site.

@@ -148,6 +148,7 @@ NUNCA explique a sua limitação: nada de "isso não dá pra fazer aqui no Direc
 # Endereços das unidades
 ${enderecosTxt}
 REGRA (nunca erre): se a pessoa citar uma RUA ou BAIRRO (ex.: "Fiandeiras", "Itaim", "Cardoso de Melo", "Vila Olímpia"), CONFIRA na lista acima antes de responder — Rua Fiandeiras / Itaim Bibi = Just CT; Av. Cardoso de Melo / Vila Olímpia = JustClub. É PROIBIDO dizer "a gente não tem unidade aí/nessa rua" sem checar: se bater com um endereço nosso, confirme e dê o endereço certo. Só negue um local que REALMENTE não é nosso.
+- INSTAGRAM (a gente TEM, responda na hora): nosso Instagram é o **@justclub.ct** → https://www.instagram.com/justclub.ct/ . Se pedirem o Instagram/perfil/rede social, passe esse @ direto — NUNCA caia no "a equipe te responde" pra isso.
 
 # Base de conhecimento (fonte para dúvidas gerais)
 ${faqTxt}`
@@ -172,6 +173,11 @@ export async function responderInstagram(params: {
 }): Promise<string> {
   const { supabase, mensagem, historico = [] } = params
 
+  // INSTAGRAM (pergunta específica): pede o nosso @/perfil → responde direto, não deflecta. Igual
+  // ao WhatsApp (caso real 09/12 no WhatsApp; vale nos dois cérebros).
+  if (/(instagram|\binsta\b|\barroba\b|rede[s]?\s+soci)/i.test(mensagem) && /(qual|quais|que[\s´']|\btem\b|\bt[eê]m\b|me\s+(passa|manda|d[áa]|diz|informa|fala|mostra)|poderia|pode\s|onde|segu[ei]|link|perfil|\?|por\s+favor|informa|acha?r)/i.test(mensagem) && !/(promo[çc]|vale\b|cancel|reserv|hor[áa]rio|\baula\b|pre[çc]o|\bvalor|multa|pagam|plano|desconto|cupom|\bvaga|black|check[\s-]?in|reembols|estorn)/i.test(mensagem)) {
+    return 'Nosso Instagram é o @justclub.ct 😊 👉 https://www.instagram.com/justclub.ct/'
+  }
   // FECHAMENTO DE PINHEIROS (28/11): info padrão na 1ª pergunta e silêncio ('') na insistência —
   // nunca promete equipe nem dá motivo. Igual ao WhatsApp.
   const pinResp = respostaPinheirosEncerrada(mensagem, historico)
