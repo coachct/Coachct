@@ -173,17 +173,35 @@ function AulasPageInner() {
   const [modalSemCartao, setModalSemCartao] = useState(false)
   // Janela preferencial (clientes frequentes): ocorrências que barram quem está logado → até quando
   const [prefBarradas, setPrefBarradas] = useState<Record<string, string>>({})
-  const [modalPreferencia, setModalPreferencia] = useState(false)
+  // Texto do pop-up quando a janela barra quem está logado (null = fechado)
+  const [modalPreferencia, setModalPreferencia] = useState<string | null>(null)
   // Aula já no calendário mas com reserva ainda fechada (abre_em): mostra o texto no lugar do botão
   const [prefAbreEm, setPrefAbreEm] = useState<Record<string, string>>({})
+  // Janelas "só Treino Avulso" (ex.: Hybrid 25/12): ocorrência → libera_em
+  const [prefSoAvulso, setPrefSoAvulso] = useState<Record<string, string>>({})
   useEffect(() => {
-    supabase.from('club_preferencia_janela').select('ocorrencia_id, abre_em').not('abre_em', 'is', null)
+    supabase.from('club_preferencia_janela').select('ocorrencia_id, abre_em, libera_em, so_treino_avulso')
       .then(({ data }: any) => {
         const m: Record<string, string> = {}
-        for (const j of (data || [])) m[j.ocorrencia_id] = j.abre_em
+        const s: Record<string, string> = {}
+        for (const j of (data || [])) {
+          if (j.abre_em) m[j.ocorrencia_id] = j.abre_em
+          if (j.so_treino_avulso) s[j.ocorrencia_id] = j.libera_em
+        }
         setPrefAbreEm(m)
+        setPrefSoAvulso(s)
       })
   }, [])
+  // "10/12 às 19hr" no horário de São Paulo
+  function fmtDiaHora(iso: string): string {
+    const d = new Date(new Date(iso).toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }))
+    const p = (n: number) => String(n).padStart(2, '0')
+    return `${p(d.getDate())}/${p(d.getMonth() + 1)} às ${d.getHours()}hr`
+  }
+  function textoAbertura(oc: any): string {
+    const abre = prefAbreEm[oc?.id]
+    return abre ? `Reservas abertas em ${fmtDiaHora(abre)}` : 'Em breve'
+  }
   // Na hora da abertura a tela troca sozinha o aviso pelo botão (quem ficou esperando com a página aberta
   // não precisa recarregar) e recarrega a lista para mostrar as vagas atualizadas.
   const [, setTique] = useState(0)
@@ -206,7 +224,9 @@ function AulasPageInner() {
   function barradoPreferencia(oc: any): boolean {
     const libera = prefBarradas[oc?.id]
     if (!libera || Date.now() >= new Date(libera).getTime()) return false
-    setModalPreferencia(true)
+    setModalPreferencia(prefSoAvulso[oc?.id]
+      ? `Até ${fmtDiaHora(libera)}, esta aula é exclusiva para quem tem Treino Avulso. Pacotes, planos e apps liberam a partir dessa data.`
+      : MSG_PREFERENCIA_FREQUENTES)
     return true
   }
   const [tipoCredito,    setTipoCredito]    = useState('')
@@ -962,7 +982,7 @@ function AulasPageInner() {
                           <div style={{ fontSize:10, color:AMARELO, fontWeight:700 }}>⏳ Na fila</div>
                         ) : reservaAindaFechada(oc) ? (
                           <div style={{ width:'100%', textAlign:'center', color:AMARELO, fontSize:10, fontWeight:700, border:'1px solid #2a2a2a', borderRadius:8, padding:'5px' }}>
-                            Em breve
+                            {textoAbertura(oc)}
                           </div>
                         ) : (
                           <>
@@ -1076,7 +1096,7 @@ function AulasPageInner() {
                           border:'1px solid #222', borderRadius:12,
                           padding: isMobile ? '0.8rem' : '0.6rem', fontSize: isMobile ? 13 : 12, fontWeight:700,
                         }}>
-                          Em breve
+                          {textoAbertura(oc)}
                         </div>
                       ) : lotado ? ((semFila || !user) ? (
                         <div style={{
@@ -1450,9 +1470,9 @@ function AulasPageInner() {
         <div style={{ position:'fixed', inset:0, background:'#000000dd', zIndex:100, display:'flex', alignItems:'center', justifyContent:'center', padding:'1.5rem' }}>
           <div style={{ background:'#111', border:`1.5px solid ${ACCENT}55`, borderRadius:20, width:'100%', maxWidth:380, padding:'2rem', textAlign:'center' }}>
             <div style={{ fontSize:14, color:'#fff', lineHeight:1.7, marginBottom:'1.5rem' }}>
-              {MSG_PREFERENCIA_FREQUENTES}
+              {modalPreferencia}
             </div>
-            <button onClick={() => setModalPreferencia(false)} style={{ width:'100%', background:'transparent', border:'1px solid #2a2a2a', borderRadius:10, padding:'0.85rem', color:'#555', fontSize:14, cursor:'pointer', fontFamily:"'DM Sans', sans-serif" }}>Fechar</button>
+            <button onClick={() => setModalPreferencia(null)} style={{ width:'100%', background:'transparent', border:'1px solid #2a2a2a', borderRadius:10, padding:'0.85rem', color:'#555', fontSize:14, cursor:'pointer', fontFamily:"'DM Sans', sans-serif" }}>Fechar</button>
           </div>
         </div>
       )}
