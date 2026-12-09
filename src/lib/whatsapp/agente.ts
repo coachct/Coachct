@@ -183,7 +183,7 @@ function garantirLinkPlanos(texto: string): string {
 // difícil", "entendo que é complicado") e PROMETER que a equipe "vai analisar/verificar/ajudar/
 // resolver" — mesmo com a regra no prompt. Corta essas frases (não mexe num "poxa" leve nem na
 // frase aprovada "a equipe te responde em breve"), preservando o resto (o FATO/a regra).
-const RE_LAMENTO = /desculp|voc[êe]s?\s+t[êe]m\s+(toda\s+)?raz[ãa]o|sinto\s+muito|\blamento\b|\bimagino\b|entendo\s+que|entendo\s+(a\s+sua\s+|a\s+|sua\s+|essa\s+|esta\s+)?situa[çc][ãa]o|\bcompreendo\b|entendo\s+(?:a\s+sua\s+|a\s+|sua\s+|o\s+seu\s+|seu\s+)?(?:frustra|chatea|irrita|indigna|lado|preocupa[çc][ãa]o|receio|afli[çc]|ang[úu]stia|ansiedade|inc[óo]modo|insatisfa)|entendo\s+a\s+preocupa|que\s+situa[çc][ãa]o|situa[çc][ãa]o\s+(dif[íi]cil|complicad|delicad|chat|especial)|for[çc]a\s+(pra|pro|a[íi]|a\s+voc)|que\s+(chato|pena|droga|saco)|(é|e|isso\s+é|isso\s+e|est[áa]|t[áa]|ficou|fica|foi)\s+(bem\s+|meio\s+|mesmo\s+|realmente\s+|um\s+)?(chato|chata|sacal|frustrante|desagrad|cansativ|desgastante|tenso|saco)\b|(chato|chata|frustrante|desagrad|cansativ|desgastante|ruim|complicad)\s+(mesmo|sim|demais|viu|n[ée])\b|parece\s+(mesmo\s+|realmente\s+)?(um\s+|ser\s+)?(erro|estranho|engano|problema)|n[ãa]o\s+bate\b|faz\s+(todo\s+|total\s+|muito\s+|bastante\s+)?sentido|merece\s+(aten[çc][ãa]o|destaque|olhar)|vou\s+garantir|(pra|para)\s+quem\s+decide|boa\s+not[íi]cia|fica\s+tranquil|urg[êe]ncia\s+m[áa]xima|prioridade\s+m[áa]xima|eles\s+v[ãa]o\s+(resolv|te\s+responder|te\s+retornar|dar\s+retorno|cuidar)|(precisa\s+ser\s+|precisa[m]?\s+|vai\s+|v[ãa]o\s+|vamos\s+|consegue[m]?\s+)(analisad|analisar|verificar|conferir|revisar|rever|corrigir|apurar)|verificar\s+o\s+que\s+(aconteceu|houve)|ver\s+se\s+conseguem|conseguem\s+te\s+ajudar|(?:consegue|pode)\s+te\s+ajudar|a\s+(?:nossa\s+)?equipe\s+(?:consegue|pode|vai\s+conseguir)\s+te\s+ajudar|encaminh\w*\s+(pro|pra|para)\s+(o\s+)?(nosso\s+)?(time|equipe)|é\s+(exatamente\s+)?(isso\s+)?o\s+que\s+(a\s+)?(nossa\s+)?(equipe|time)|😔|🥺|😢/i
+const RE_LAMENTO = /desculp|voc[êe]s?\s+t[êe]m\s+(toda\s+)?raz[ãa]o|sinto\s+muito|\blamento\b|\bimagino\b|entendo\s+que|entendo\s+(a\s+sua\s+|a\s+|sua\s+|essa\s+|esta\s+)?situa[çc][ãa]o|\bcompreendo\b|entendo\s+(?:a\s+sua\s+|a\s+|sua\s+|o\s+seu\s+|seu\s+)?(?:frustra|chatea|irrita|indigna|lado|preocupa[çc][ãa]o|receio|afli[çc]|ang[úu]stia|ansiedade|inc[óo]modo|insatisfa)|entendo\s+a\s+preocupa|que\s+situa[çc][ãa]o|situa[çc][ãa]o\s+(dif[íi]cil|complicad|delicad|chat|especial)|for[çc]a\s+(pra|pro|a[íi]|a\s+voc)|que\s+(chato|pena|droga|saco)|(é|e|isso\s+é|isso\s+e|est[áa]|t[áa]|ficou|fica|foi)\s+(bem\s+|meio\s+|mesmo\s+|realmente\s+|um\s+)?(chato|chata|sacal|frustrante|desagrad|cansativ|desgastante|tenso|saco)\b|(chato|chata|frustrante|desagrad|cansativ|desgastante|ruim|complicad)\s+(mesmo|sim|demais|viu|n[ée])\b|parece\s+(mesmo\s+|realmente\s+)?(um\s+|ser\s+)?(erro|estranho|engano|problema)|n[ãa]o\s+bate\b|faz\s+(todo\s+|total\s+|muito\s+|bastante\s+)?sentido|merece\s+(aten[çc][ãa]o|destaque|olhar)|vou\s+garantir|(pra|para)\s+quem\s+decide|boa\s+not[íi]cia|fica\s+tranquil|urg[êe]ncia\s+m[áa]xima|prioridade\s+m[áa]xima|eles\s+v[ãa]o\s+(resolv|te\s+responder|te\s+retornar|dar\s+retorno|cuidar)|(precisa\s+ser\s+|precisa[m]?\s+|vai\s+|v[ãa]o\s+|vamos\s+|consegue[m]?\s+)(analisad|analisar|verificar|conferir|revisar|rever|corrigir|apurar)|verificar\s+o\s+que\s+(aconteceu|houve)|ver\s+se\s+conseguem|conseguem\s+te\s+ajudar|(?:consegue|pode)\s+te\s+ajudar|a\s+(?:nossa\s+)?equipe\s+(?:consegue|pode|vai\s+conseguir)\s+te\s+ajudar|encaminh\w*\s+(pro|pra|para)\s+(o\s+)?(nosso\s+)?(time|equipe)|é\s+(exatamente\s+)?(isso\s+)?o\s+que\s+(a\s+)?(nossa\s+)?(equipe|time)|(?:chuva|tr[âa]nsito|tempo|clima|correria|imprevisto|trabalho|rotina|frio|calor)\s+[^.!?\n]{0,14}atrapalh|atrapalh\w*\s+(?:mesmo|demais|sim|n[ée]|viu|hein|bastante)|😔|🥺|😢/i
 export function semLamentacao(texto: string): string {
   const t = String(texto || '')
   if (!RE_LAMENTO.test(t)) return t
@@ -371,6 +371,27 @@ export function semEsquecerHybrid(texto: string): string {
   if (inj !== t) return inj
   // Running + Funcional não estava no fim da lista: acrescenta uma linha curta.
   return t.replace(/\s*$/, '') + '\n\nE tem também o Running & Hybrid, nossa modalidade nova (estilo HYROX)! 🔥'
+}
+
+// RESGATE NO-SHOW (piso 100%): quando o cliente PERGUNTA sobre a cobrança da falta ("é cobrado
+// 49,90?", "pelo wellhub tenho direito a 2 faltas", "vou ser cobrada se faltar?"), a regra JÁ
+// responde — a falta sem check-in gera o no-show — e o prompt (linha 824) manda INFORMAR, não
+// escalar. Mas o modelo ainda DEFLECTA ("nossa equipe confere certinho pra você por aqui em
+// breve"), criando falsa esperança de revisão de algo que não muda (caso real Adriana 09/12).
+// Rede determinística: se o assunto é cobrança de FALTA/no-show E a resposta final deflectou pra
+// equipe → troca pela explicação do no-show. EXCEÇÃO: se o cliente AFIRMA que FEZ o check-in no
+// horário (caso real a verificar, linha 824) → deixa a deflexão passar.
+const RE_CTX_NOSHOW = /no.?show|direito\s+a\s+\w*\s*falt|falt\w*\s+pel[oa]\s+(wellhub|gympass|total)|(cobr\w*|pag\w*|valor|\b49\b|\b99\b|multa|taxa)[^.\n]{0,45}falt\w*|falt\w*[^.\n]{0,45}(cobr\w*|pag\w*|valor|\b49\b|\b99\b|multa|taxa|wellhub|gympass|total)/i
+const RE_DEFLEXAO_EQUIPE = /(equipe|time)\s+(confere|verifica|olha|checa|analis|vai\s+(ver|conferir|verificar|olhar|analisar|dar)|d[áa]\s+uma\s+olhada|respons|retorna|responde)|(confere|verifica|olha|analis)\w*\s+(isso\s+|essa\s+cobran\w*\s+|a\s+cobran\w*\s+)?(certinho\s+)?(pra|pro|com|contigo|pra\s+voc)|por\s+aqui\s+em\s+breve|(nossa\s+)?equipe[^.\n]{0,40}(breve|cobran|confer|verific|analis)/i
+const RE_ALEGA_CHECKIN = /\bfiz\b[^.\n]{0,20}check|check[\s-]?in[^.\n]{0,20}(feito|fiz|realiz|no\s+hor[áa]rio|dentro|na\s+hora|a\s+tempo)|cheguei[^.\n]{0,20}(no\s+hor[áa]rio|na\s+hora|a\s+tempo|antes)|(estava|tava|eu\s+fui|compareci)[^.\n]{0,20}(presente|l[áa]\b|na\s+aula|no\s+treino|sim\b)/i
+const COPY_NOSHOW = 'Sobre a cobrança: a falta sem fazer o check-in na recepção gera o valor do no-show. Quem faz o check-in na recepção fica isento. 🙏'
+export function resgatarNoShow(mensagem: string, textoFinal: string, historico?: Array<{ content?: string }>): string {
+  const txt = String(textoFinal || '')
+  if (!RE_DEFLEXAO_EQUIPE.test(txt)) return txt
+  const ctx = [String(mensagem || ''), ...(historico || []).slice(-6).map((t) => String(t?.content || '')), txt].join('\n')
+  if (!RE_CTX_NOSHOW.test(ctx)) return txt
+  if (RE_ALEGA_CHECKIN.test(ctx)) return txt // cliente diz que fez o check-in → caso real a verificar, deixa escalar
+  return COPY_NOSHOW
 }
 
 // TRAVA DETERMINÍSTICA: a janela de agendamento (7 dias parceiro / 14 dias Coach CT Pro)
@@ -2062,7 +2083,7 @@ A última mensagem inclui uma IMAGEM (quase sempre um print da tela do app/site:
     }
     const rev = await revisarResposta({ client, faqTxt, transcript, draft, escalou: false })
     const final = rev ? (rev.escalar ? FALLBACK_SEM_INFO : finaliza(rev.texto)) : finaliza(draft)
-    return { texto: resgatarHybrid(mensagem, final, historico) }
+    return { texto: resgatarNoShow(mensagem, resgatarHybrid(mensagem, final, historico), historico) }
   }
-  return { texto: resgatarHybrid(mensagem, FALLBACK_SEM_INFO, historico) }
+  return { texto: resgatarNoShow(mensagem, resgatarHybrid(mensagem, FALLBACK_SEM_INFO, historico), historico) }
 }
