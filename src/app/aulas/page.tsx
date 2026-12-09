@@ -15,7 +15,7 @@ import { enqueteDoHorario } from '@/lib/enquete-horario'
 import { aulaEncerrada, aulaJaComecou, dataHojeSP, hojeSP, filaEncerrada } from '@/lib/tempo'
 import { PINHEIROS_ID, pinheirosNoSite } from '@/lib/pinheiros'
 import AvisoCancelamento from '@/components/AvisoCancelamento'
-import { mensagemTravaApp, MSG_PREFERENCIA_FREQUENTES } from '@/lib/utils'
+import { mensagemTravaApp, MSG_PREFERENCIA_FREQUENTES, TEXTO_SEM_CANCELAMENTO } from '@/lib/utils'
 import ModalPlanoParceiro from '@/components/ModalPlanoParceiro'
 import { appDoTipoCredito, appsComPlanoInformado, gravarPlanoParceiro, type AppParceiro } from '@/lib/plano-parceiro'
 
@@ -225,7 +225,7 @@ function AulasPageInner() {
     const libera = prefBarradas[oc?.id]
     if (!libera || Date.now() >= new Date(libera).getTime()) return false
     setModalPreferencia(prefSoAvulso[oc?.id]
-      ? `Até ${fmtDiaHora(libera)}, esta aula é exclusiva para quem tem Treino Avulso. Pacotes, planos e apps liberam a partir dessa data.`
+      ? `Até ${fmtDiaHora(libera)}, esta aula é exclusiva para reservas com o produto "Treino Avulso". Pacotes, planos e apps liberam a partir dessa data.`
       : MSG_PREFERENCIA_FREQUENTES)
     return true
   }
@@ -494,13 +494,18 @@ function AulasPageInner() {
     setPosicoesTomadas([...reservadas, ...bloqueadas])
   }
 
-  function tentarReservar(oc: any, skipTel: boolean = false) {
+  // Aula sem cancelamento (club_ocorrencias.sem_cancelamento): confirma antes de reservar / entrar na fila
+  const [modalSemCancel, setModalSemCancel] = useState<{ seguir: () => void } | null>(null)
+  function tentarReservar(oc: any, skipTel: boolean = false, confirmouSemCancel: boolean = false) {
     if (!user) { router.push(`/login?redirect=${encodeURIComponent("/aulas?unidade="+unidadeId)}`); return }
     if (cliente?.bloqueado) return
     if (barradoPreferencia(oc)) return
     if (precisaCartao) { setModalSemCartao(true); return }
     if (!skipTel && precisaTelefone()) { setPendingReserva(() => () => tentarReservar(oc, true)); setModalTelefone(true); return }
     if (oc.club_aulas?.so_mulheres && cliente?.sexo !== "F") { setModalGenero(true); return }
+    if (oc.sem_cancelamento && !confirmouSemCancel) {
+      setModalSemCancel({ seguir: () => tentarReservar(oc, true, true) }); return
+    }
     if (usaPosicao(oc.club_aulas)) { router.push(`/mapa?ocorrencia=${oc.id}&unidade=${unidadeId}`); return }
     abrirModalReserva(oc)
   }
@@ -521,7 +526,7 @@ function AulasPageInner() {
     if (!skipTel && precisaTelefone()) { setPendingReserva(() => () => reReservarRunning(oc, true)); setModalTelefone(true); return }
     router.push(`/mapa?ocorrencia=${oc.id}&unidade=${unidadeId}`)
   }
-  function tentarFila(oc: any, skipTel: boolean = false) {
+  function tentarFila(oc: any, skipTel: boolean = false, confirmouSemCancel: boolean = false) {
     if (!user) { router.push(`/login?redirect=${encodeURIComponent('/aulas?unidade='+unidadeId)}`); return }
     if (cliente?.bloqueado) return
     // A menos de 3h da aula ninguém consegue cancelar, então nenhuma vaga abre:
@@ -530,6 +535,9 @@ function AulasPageInner() {
     if (barradoPreferencia(oc)) return
     if (precisaCartao) { setModalSemCartao(true); return }
     if (!skipTel && precisaTelefone()) { setPendingReserva(() => () => tentarFila(oc, true)); setModalTelefone(true); return }
+    if (oc.sem_cancelamento && !confirmouSemCancel) {
+      setModalSemCancel({ seguir: () => tentarFila(oc, true, true) }); return
+    }
     setModalFila(oc); setTipoCredito(''); setFilaAceite(false); setErroModal(''); setAvisoLotou(false)
   }
   async function abrirModalReserva(oc: any, soAvulso: boolean = false) {
@@ -1473,6 +1481,21 @@ function AulasPageInner() {
               {modalPreferencia}
             </div>
             <button onClick={() => setModalPreferencia(null)} style={{ width:'100%', background:'transparent', border:'1px solid #2a2a2a', borderRadius:10, padding:'0.85rem', color:'#555', fontSize:14, cursor:'pointer', fontFamily:"'DM Sans', sans-serif" }}>Fechar</button>
+          </div>
+        </div>
+      )}
+
+      {modalSemCancel && (
+        <div style={{ position:'fixed', inset:0, background:'#000000dd', zIndex:100, display:'flex', alignItems:'center', justifyContent:'center', padding:'1.5rem' }}>
+          <div style={{ background:'#111', border:`1.5px solid ${AMARELO}55`, borderRadius:20, width:'100%', maxWidth:380, padding:'2rem', textAlign:'center' }}>
+            <div style={{ fontFamily:"'Bebas Neue', sans-serif", fontSize:22, color:'#fff', marginBottom:10 }}>AULA SEM CANCELAMENTO</div>
+            <div style={{ fontSize:14, color:'#ddd', lineHeight:1.7, marginBottom:'1.5rem' }}>
+              {TEXTO_SEM_CANCELAMENTO}
+            </div>
+            <div style={{ display:'flex', gap:8 }}>
+              <button onClick={() => setModalSemCancel(null)} style={{ flex:1, background:'transparent', border:'1px solid #2a2a2a', borderRadius:10, padding:'0.85rem', color:'#555', fontSize:14, cursor:'pointer', fontFamily:"'DM Sans', sans-serif" }}>Voltar</button>
+              <button onClick={() => { const s = modalSemCancel.seguir; setModalSemCancel(null); s() }} style={{ flex:1, background:ACCENT, border:'none', borderRadius:10, padding:'0.85rem', color:'#000', fontSize:14, fontWeight:700, cursor:'pointer', fontFamily:"'DM Sans', sans-serif" }}>Entendi, reservar</button>
+            </div>
           </div>
         </div>
       )}

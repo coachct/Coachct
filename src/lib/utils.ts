@@ -78,6 +78,8 @@ export function perfLabel(ocupacaoPct: number): { txt: string; color: string } {
 // Aqui só tiramos o prefixo pra mostrar pro aluno.
 // Janela preferencial das aulas inaugurais do Running & Hybrid de 29/11 (texto do Ricardo).
 export const MSG_PREFERENCIA_FREQUENTES = 'Ops, somente clientes Just frequentes, possuem preferencia de agendamento até dia 26/11 às 12:00. Após isso, todos conseguem agendar livremente.'
+// Aula com club_ocorrencias.sem_cancelamento (ex.: Hybrid 25/12): modal antes de reservar e aviso no Cancelar.
+export const TEXTO_SEM_CANCELAMENTO = 'Esta aula não tem cancelamento. Depois de reservada, não é possível cancelar nem trocar, em nenhum prazo — mesmo reservando com dias de antecedência. Se não comparecer, o treino é perdido.'
 const TRAVAS_NEGOCIO: Record<string, string> = {
   APP_1_POR_DIA: 'Você já tem um treino nesse dia com esse app. Cada app permite apenas um treino por dia, em qualquer unidade.',
   CT_1_POR_DIA: 'Você já tem um treino agendado no Coach CT nesse dia. É permitido apenas um agendamento por dia.',
@@ -87,7 +89,8 @@ const TRAVAS_NEGOCIO: Record<string, string> = {
   ILIMITADO_FIM_PLANO: 'Esta aula é depois do fim do seu plano ilimitado.',
   PREFERENCIA_FREQUENTES: MSG_PREFERENCIA_FREQUENTES,
   PREFERENCIA_FECHADA: 'Em breve',
-  PREFERENCIA_AVULSO: 'Por enquanto esta aula é exclusiva para quem tem Treino Avulso.',
+  PREFERENCIA_AVULSO: 'Por enquanto esta aula é exclusiva para reservas com o produto "Treino Avulso".',
+  SEM_CANCELAMENTO: 'Esta aula não tem cancelamento nem troca, em nenhum prazo. Se não comparecer, o treino é perdido.',
   AGENDAMENTO_CT_BLOQUEADO: 'Notamos que você não tem comparecido aos treinos, o que está ocasionando coaches sem atendimentos em horários que temos alunos querendo agendamentos. Favor entrar em contato com a equipe via whatsapp para liberarmos novamente os seus agendamentos.',
 }
 export function mensagemTravaApp(error: any): string | null {

@@ -13,6 +13,7 @@ import ClubExtraCard from '@/components/ClubExtraCard'
 import AvisoCoachAusente from '@/components/AvisoCoachAusente'
 import { numerarTreinosDoMes, PLANOS_SEM_TETO, poolReservaClub } from '@/lib/treinos-numero'
 import { temPlanoProAtivo } from '@/lib/planoPro'
+import { TEXTO_SEM_CANCELAMENTO } from '@/lib/utils'
 import { TEXTO_TERMO_WELLHUB_TOTALPASS, VERSAO_TERMO_WELLHUB_TOTALPASS } from '@/lib/contratos/termo-wellhub-totalpass'
 
 const ACCENT  = '#ff2d9b'
@@ -305,7 +306,7 @@ export default function MinhaContaPage() {
       // Club reservas futuras
       supabase.from('club_reservas').select(`
         id, status, tipo_credito, posicao, cancelado_em, classpass_nome, classpass_reserva_id,
-        club_ocorrencias!inner(id, data, club_aulas(tipo, horario, unidade_id, unidades(nome)))
+        club_ocorrencias!inner(id, data, sem_cancelamento, club_aulas(tipo, horario, unidade_id, unidades(nome)))
       `).eq('cliente_id', cli.id).not('status','in','("cancelado")').gte('club_ocorrencias.data', hoje),
       // Club reservas passadas
       supabase.from('club_reservas').select(`
@@ -654,6 +655,11 @@ export default function MinhaContaPage() {
   }
 
   async function abrirModalCancelar(item: typeof feedFuturo[0]) {
+    // Aula sem cancelamento (ex.: Hybrid 25/12): nenhum prazo, nem pagando taxa — só o aviso.
+    if (item.tipo === 'club' && (item as any).original?.club_ocorrencias?.sem_cancelamento) {
+      setModalCancelar({...item, pode: false, aviso: TEXTO_SEM_CANCELAMENTO}); setErroCancelar('')
+      return
+    }
     const dataHora = new Date(`${item.data}T${item.horario}`)
     const diffHoras = (dataHora.getTime()-agora.getTime())/(1000*60*60)
     const faltaTxt = diffHoras >= 1 ? `~${Math.floor(diffHoras)}h` : 'menos de 1h'
@@ -1026,9 +1032,11 @@ export default function MinhaContaPage() {
   ) : null
   const botoesTreino = (item:any, grande=false) => {
     const podeCancelar = ['agendado','confirmado','reservado'].includes(item.status)
-    const infoTroca = trocaInfo[`${item.tipo}-${item.id}`]
+    // Aula sem cancelamento: nem troca grátis nem troca paga (o banco também barra)
+    const semCancel = item.tipo === 'club' && !!item.original?.club_ocorrencias?.sem_cancelamento
+    const infoTroca = semCancel ? null : trocaInfo[`${item.tipo}-${item.id}`]
     // Troca paga: só quando a gratuita não está disponível e a taxa destrava
-    const infoTaxa = !infoTroca?.pode ? trocaTaxaInfo[`${item.tipo}-${item.id}`] : null
+    const infoTaxa = !semCancel && !infoTroca?.pode ? trocaTaxaInfo[`${item.tipo}-${item.id}`] : null
     if (!podeCancelar && !infoTroca?.pode && !infoTaxa?.pode) return null
     const b: React.CSSProperties = {flex:1,background:'transparent',borderRadius:10,padding:grande?'0.6rem':'0.45rem',fontSize:grande?13:12,fontWeight:600,cursor:'pointer',fontFamily:"'DM Sans', sans-serif"}
     return (
