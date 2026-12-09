@@ -266,6 +266,18 @@ function AulasPageInner() {
   const diasSemana = Array.from({ length: 7 }, (_, i) => {
     const d = dataHojeSP(); d.setDate(d.getDate() + semanaOffset * 7 + i); return d
   })
+  // Até onde a grade vai: normal = 14 dias (hoje + 13). Liberação extra pontual (Ricardo, 09/12/2026):
+  // a partir de 10/12 19h a grade vai até 25/12 (libera 24/12 e mostra o Hybrid de 25/12).
+  // Dias depois do limite ficam sem aulas; quando o limite normal passar de 25/12 isto não muda nada.
+  const LIBERACAO_EXTRA = { ate: '2026-12-25', desde: '2026-12-10T19:00:00-03:00' }
+  const limiteGrade = (() => {
+    const d = dataHojeSP(); d.setDate(d.getDate() + 13)
+    const normal = dataLocalStr(d)
+    const extraAtiva = Date.now() >= new Date(LIBERACAO_EXTRA.desde).getTime()
+    return extraAtiva && LIBERACAO_EXTRA.ate > normal ? LIBERACAO_EXTRA.ate : normal
+  })()
+  const maxSemanaOffset = Math.floor(
+    (new Date(limiteGrade + 'T12:00:00').getTime() - new Date(hojeSP() + 'T12:00:00').getTime()) / 86400000 / 7)
   const dataSel    = diasSemana[diaSel]
   const dataSelStr = dataLocalStr(dataSel)
   const agora      = dataHojeSP()
@@ -312,7 +324,8 @@ function AulasPageInner() {
     if (!unidadeId) return
     setLoadingSemana(true)
     const dataInicio = dataLocalStr(diasSemana[0])
-    const dataFim    = dataLocalStr(diasSemana[6])
+    const dataFim    = dataLocalStr(diasSemana[6]) > limiteGrade ? limiteGrade : dataLocalStr(diasSemana[6])
+    if (dataInicio > limiteGrade) { setOcorrenciasSemana({}); setLoadingSemana(false); return }
 
     const { data: aulasIds } = await supabase.from('club_aulas').select('id').eq('unidade_id', unidadeId).eq('ativo', true)
     const ids = (aulasIds || []).map((a: any) => a.id)
@@ -423,6 +436,7 @@ function AulasPageInner() {
   async function carregarOcorrencias(data: string) {
     if (!unidadeId) return
     setLoadingOcs(true)
+    if (data > limiteGrade) { setOcorrencias([]); setLoadingOcs(false); return }
     const { data: aulasIds } = await supabase.from('club_aulas').select('id').eq('unidade_id', unidadeId).eq('ativo', true)
     const ids = (aulasIds || []).map((a: any) => a.id)
     if (!ids.length) { setOcorrencias([]); setLoadingOcs(false); return }
@@ -872,8 +886,8 @@ function AulasPageInner() {
                 )
               })}
             </div>
-            <button onClick={() => { setSemanaOffset(o=>Math.min(1,o+1)); setDiaSel(0) }} disabled={semanaOffset>=1}
-              style={{ width:32, height:32, borderRadius:'50%', border:'1px solid #2a2a2a', background:'transparent', color:semanaOffset>=1?'#2a2a2a':'#666', fontSize:16, cursor:semanaOffset>=1?'default':'pointer', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>›</button>
+            <button onClick={() => { setSemanaOffset(o=>Math.min(maxSemanaOffset,o+1)); setDiaSel(0) }} disabled={semanaOffset>=maxSemanaOffset}
+              style={{ width:32, height:32, borderRadius:'50%', border:'1px solid #2a2a2a', background:'transparent', color:semanaOffset>=maxSemanaOffset?'#2a2a2a':'#666', fontSize:16, cursor:semanaOffset>=maxSemanaOffset?'default':'pointer', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>›</button>
           </div>
         ) : (
           /* DESKTOP: só navegação de semana (a grade já mostra os 7 dias) */
@@ -886,8 +900,8 @@ function AulasPageInner() {
               </div>
               <div style={{ fontFamily:"'Bebas Neue', sans-serif", fontSize:22, color:'#fff', letterSpacing:1 }}>{semanaLabel}</div>
             </div>
-            <button onClick={() => { setSemanaOffset(o=>Math.min(1,o+1)); setDiaSel(0) }} disabled={semanaOffset>=1}
-              style={{ width:40, height:40, borderRadius:'50%', border:`1px solid ${semanaOffset>=1?'#2a2a2a':'#444'}`, background:'transparent', color:semanaOffset>=1?'#333':'#ccc', fontSize:18, cursor:semanaOffset>=1?'default':'pointer', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>›</button>
+            <button onClick={() => { setSemanaOffset(o=>Math.min(maxSemanaOffset,o+1)); setDiaSel(0) }} disabled={semanaOffset>=maxSemanaOffset}
+              style={{ width:40, height:40, borderRadius:'50%', border:`1px solid ${semanaOffset>=maxSemanaOffset?'#2a2a2a':'#444'}`, background:'transparent', color:semanaOffset>=maxSemanaOffset?'#333':'#ccc', fontSize:18, cursor:semanaOffset>=maxSemanaOffset?'default':'pointer', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>›</button>
           </div>
         )}
 
