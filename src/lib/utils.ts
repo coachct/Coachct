@@ -79,7 +79,7 @@ export function perfLabel(ocupacaoPct: number): { txt: string; color: string } {
 // Janela preferencial das aulas inaugurais do Running & Hybrid de 29/11 (texto do Ricardo).
 export const MSG_PREFERENCIA_FREQUENTES = 'Ops, somente clientes Just frequentes, possuem preferencia de agendamento até dia 26/11 às 12:00. Após isso, todos conseguem agendar livremente.'
 // Aula com club_ocorrencias.sem_cancelamento (ex.: Hybrid 25/12): modal antes de reservar e aviso no Cancelar.
-export const TEXTO_SEM_CANCELAMENTO = 'Esta aula não tem cancelamento. Depois de reservada, não é possível cancelar nem trocar, em nenhum prazo — mesmo reservando com dias de antecedência. Se não comparecer, o treino é perdido.'
+export const TEXTO_SEM_CANCELAMENTO = 'Esse treino não permite cancelamento, só confirme sua reserva quando tiver 100% de certeza do comparecimento. uma vez reservada, não é possível cancelar, em nenhum prazo — mesmo reservando com dias de antecedência. Se não comparecer, o crédito será consumido.'
 const TRAVAS_NEGOCIO: Record<string, string> = {
   APP_1_POR_DIA: 'Você já tem um treino nesse dia com esse app. Cada app permite apenas um treino por dia, em qualquer unidade.',
   CT_1_POR_DIA: 'Você já tem um treino agendado no Coach CT nesse dia. É permitido apenas um agendamento por dia.',
