@@ -48,7 +48,7 @@ set search_path to 'public'
 as $$
   select case
     when p_tipo = 'fechada' then
-      'PREFERENCIA_FECHADA: Reservas abertas em '
+      'PREFERENCIA_FECHADA: Reservas abrem '
         || to_char(j.abre_em at time zone 'America/Sao_Paulo', 'DD/MM "às" HH24"hr"')
     when j.so_treino_avulso then
       'PREFERENCIA_AVULSO: Até ' || to_char(j.libera_em at time zone 'America/Sao_Paulo', 'DD/MM "às" HH24"hr"')

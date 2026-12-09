@@ -207,7 +207,7 @@ function AulasPageInner() {
       return `Reservas abertas em ${fmtDiaHora(LIBERACAO_EXTRA.desde)}`
     }
     const abre = prefAbreEm[oc?.id]
-    return abre ? `Reservas abertas em ${fmtDiaHora(abre)}` : 'Em breve'
+    return abre ? `Reservas abrem ${fmtDiaHora(abre)}` : 'Em breve'
   }
   // Dia já visível pela liberação extra, mas depois da janela normal de 14 dias e antes de 10/12 19h
   function antesDaLiberacaoExtra(oc: any): boolean {
@@ -283,7 +283,8 @@ function AulasPageInner() {
   // de 10/12 19h (até lá o botão mostra "Reservas abertas em 10/12 às 19hr"). Assim 23/12 abre normal à
   // meia-noite, 24/12 às 19h de 10/12 e 25/12 segue a janela própria (club_preferencia_janela).
   // Dias depois do limite ficam sem aulas; quando o limite normal passar de 25/12 isto não muda nada.
-  const LIBERACAO_EXTRA = { ate: '2026-12-25', desde: '2026-12-10T19:00:00-03:00' }
+  // 09/12 17:30: Ricardo liberou já a reserva de 23 e 24/12 (desde = agora); 25/12 segue a própria janela.
+  const LIBERACAO_EXTRA = { ate: '2026-12-25', desde: '2026-12-09T17:00:00-03:00' }
   const limiteNormal = (() => { const d = dataHojeSP(); d.setDate(d.getDate() + 13); return dataLocalStr(d) })()
   const extraAtiva = Date.now() >= new Date(LIBERACAO_EXTRA.desde).getTime()
   const limiteGrade = LIBERACAO_EXTRA.ate > limiteNormal ? LIBERACAO_EXTRA.ate : limiteNormal
