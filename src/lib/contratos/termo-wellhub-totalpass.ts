@@ -1,6 +1,6 @@
 // src/lib/contratos/termo-wellhub-totalpass.ts
 
-export const VERSAO_TERMO_WELLHUB_TOTALPASS = 'v1.2'
+export const VERSAO_TERMO_WELLHUB_TOTALPASS = 'v1.3'
 
 export const TEXTO_TERMO_WELLHUB_TOTALPASS = `**JUST CT — TERMO DE ADESÃO — WELLHUB / TOTALPASS**
 
@@ -56,13 +56,17 @@ A Just CT não se responsabiliza pela supervisão e/ou guarda de pertences ou ob
 
 **8. MULTA POR NO-SHOW — RESERVA DE POSIÇÕES E HORÁRIOS**
 
-Para as modalidades e aulas que exigem pré-reserva de posição ou horário, o não comparecimento do cliente na atividade reservada — e a consequente ausência de check-in válido pelo Wellhub — caracteriza no-show, sujeitando o cliente ao pagamento de multa no valor de R$ 99,00 (noventa e nove reais) para o serviço Coach CT e de R$ 49,90 (quarenta e nove reais e noventa centavos) para as aulas do JustClub.
+Para as modalidades e aulas que exigem pré-reserva de posição ou horário, o não comparecimento do cliente na atividade reservada — e a consequente ausência de check-in válido pelo Wellhub ou TotalPass — caracteriza no-show, sujeitando o cliente ao pagamento de multa no valor de R$ 99,00 (noventa e nove reais) para o serviço Coach CT e de R$ 49,90 (quarenta e nove reais e noventa centavos) para as aulas do JustClub.
 
 8.1 A multa de no-show será cobrada independentemente do motivo da ausência, salvo nos casos em que o cancelamento da reserva tenha sido realizado pelo cliente dentro do prazo mínimo informado no momento da reserva.
 
 8.2 O valor da multa será cobrado exclusivamente pela Just CT, e sua inadimplência poderá acarretar a suspensão do acesso às atividades com pré-reserva.
 
 8.3 A Just CT reserva-se o direito de revisar o valor da multa de no-show, mediante comunicação prévia aos clientes.
+
+8.4 O check-in pelo Wellhub ou TotalPass somente será considerado válido quando realizado na chegada ao Studio e dentro da janela de horário da atividade reservada: para as aulas do JustClub, de 1 (uma) hora antes do início até 1 (uma) hora após o término da aula; para o Coach CT, de 3 (três) horas antes até 2 (duas) horas após o horário agendado.
+
+8.5 O check-in realizado fora dessa janela, em outro horário, período ou data, não será vinculado à reserva, não comprova o comparecimento e não afasta a caracterização de no-show nem a multa prevista nesta cláusula, ainda que o aplicativo parceiro o exiba como "realizado".
 
 **9. SERVIÇO COACH CT**
 
