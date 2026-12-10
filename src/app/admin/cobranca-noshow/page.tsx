@@ -413,7 +413,11 @@ export default function CobrancaNoShowPage() {
           <div className="w-11 flex-shrink-0 font-mono text-sm text-gray-500">{(f.horario || '').slice(0, 5)}</div>
 
           <div className="flex-1 min-w-0">
-            <div className="text-sm font-semibold text-gray-900 truncate">{cliente?.nome || 'Cliente removido'}</div>
+            {f.cliente_id && cliente?.nome ? (
+              <a href={`/admin/clientes?id=${f.cliente_id}`} className="block text-sm font-semibold text-gray-900 truncate hover:text-primary-700 hover:underline">{cliente.nome}</a>
+            ) : (
+              <div className="text-sm font-semibold text-gray-900 truncate">{cliente?.nome || 'Cliente removido'}</div>
+            )}
             {aulaInfo && <div className="text-xs text-gray-500 truncate mt-0.5">{aulaInfo}</div>}
           </div>
 
