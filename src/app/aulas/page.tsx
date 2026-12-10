@@ -8,7 +8,6 @@ import SiteHeader from '@/components/SiteHeader'
 import AvisoUnidade, { AvisoPopupPinheiros, AvisoPopupVilaOlimpia } from '@/components/AvisoUnidade'
 import ModalTelefone from '@/components/ModalTelefone'
 import ModalTermoApps from '@/components/ModalTermoApps'
-import CardCheckinExpress from '@/components/CardCheckinExpress'
 import EnqueteHorario from '@/components/EnqueteHorario'
 import CamposClassPass, { CLASSPASS_VAZIO, classPassFaltando, classPassPayload } from '@/components/CamposClassPass'
 import { enqueteDoHorario } from '@/lib/enquete-horario'
@@ -253,7 +252,6 @@ function AulasPageInner() {
   const [modalSoAvulso,  setModalSoAvulso]  = useState(false)
   // Modal de telefone (Pagar.me exige telefone no customer para cobrar multa)
   const [modalTelefone,  setModalTelefone]  = useState(false)
-  const [cardCheckin,    setCardCheckin]    = useState(false)
   const [wellhubEmailInput, setWellhubEmailInput] = useState('')
   const [pendingReserva, setPendingReserva] = useState<(() => void) | null>(null)
   // Certificação de plano parceiro (Wellhub Gold+ / TotalPass TP3+) na 1ª reserva do Club com crédito de parceiro
@@ -703,8 +701,8 @@ function AulasPageInner() {
     if (nova?.id) dispararEmailReserva(nova.id)
     if (enqueteAtiva && enqueteOpcao) gravarEnquete(enqueteAtiva.chave, enqueteOpcao, modalReserva)
     setConfirmando(false); setModalReserva(null); setModalSoAvulso(false)
-    // Reserva Wellhub (Club): oferece o Check-in Express (email Wellhub + foto) antes de sair
-    if (/^wellhub/i.test(tipoCredito) && !cliente?.is_classpass) { setCardCheckin(true); return }
+    // (10/12) Card do Check-in Express (email Wellhub + foto) depois da reserva
+    // Wellhub REMOVIDO: reconhecimento facial desligado e o card parecia uma trava.
     // ClassPass reserva em sequência (empilha): mantém na página e recarrega; clientes normais vão pra minha-conta
     if (cliente?.is_classpass) { await carregarOcorrencias(dataSelStr) }
     else { router.push('/minha-conta') }
@@ -1569,8 +1567,6 @@ function AulasPageInner() {
           if (acao) acao()
         }}
       />
-
-      {cardCheckin && <CardCheckinExpress onClose={() => router.push('/minha-conta')} />}
     </div>
   )
 }

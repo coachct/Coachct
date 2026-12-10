@@ -1211,11 +1211,8 @@ export default function MinhaContaPage() {
           </div>
         ))}
 
-        {/* Convite do Check-in Express — só enquanto NÃO há rosto cadastrado.
-            Depois de cadastrado ele vira uma linha em "Minha conta". */}
-        {rostoCadastrado === false && (
-          <CadastroRosto onCadastrado={()=>setRostoCadastrado(true)} />
-        )}
+        {/* (10/12) Convite de foto do Check-in Express no topo REMOVIDO:
+            reconhecimento facial desligado; o site não pede foto. */}
 
         {/* Coach escolhido ficou ausente — cliente escolhe outro ou deixa sem coach */}
         <AvisoCoachAusente agendamentos={agendamentos} onResolvido={loadDados} />
