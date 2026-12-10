@@ -190,10 +190,20 @@ function comRH(itens: typeof nav) {
   const i = itens.findIndex(g => g.label === 'Grade')
   return [...itens.slice(0, i), grupoRH, ...itens.slice(i)]
 }
+// Dados bancários: só Ricardo e Ju (decisão de 10/12/2026). Entra no grupo
+// Financeiro & Relatórios logo depois de Fornecedores. A trava real é a RLS (eh_rh()).
+const itemDadosBancarios = { label: 'Dados bancários', href: '/admin/financeiro/dados-bancarios' }
+function comDadosBancarios(itens: typeof nav) {
+  return itens.map(g => {
+    if (g.label !== 'Financeiro & Relatórios') return g
+    const i = g.children.findIndex(c => c.href === '/admin/financeiro/fornecedores')
+    return { ...g, children: [...g.children.slice(0, i + 1), itemDadosBancarios, ...g.children.slice(i + 1)] }
+  })
+}
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { user } = useAuth()
   const base = user?.id === DONO_USER_ID ? navComDono : nav
-  const navItems = podeVerRH(user?.id) ? comRH(base) : base
+  const navItems = podeVerRH(user?.id) ? comDadosBancarios(comRH(base)) : base
   return (
     <SidebarLayout navItems={navItems}role="admin" rolesPermitidos={['admin', 'coordenadora']}>
       {children}

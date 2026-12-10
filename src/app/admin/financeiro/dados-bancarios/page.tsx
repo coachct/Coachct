@@ -1,8 +1,10 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Landmark, Loader2, Search, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import { useAuth } from '@/hooks/useAuth'
+import { podeVerRH } from '@/lib/rh'
 
 type Aba = 'coach' | 'funcionario' | 'fornecedor'
 
@@ -51,6 +53,10 @@ const TIPOS_CONTA = [
   { v: 'pagamento', l: 'Pagamento' },
 ]
 
+// Mesmo estilo de campo das outras telas do Financeiro (ex.: Fornecedores).
+const INPUT =
+  'w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-base text-gray-900 outline-none placeholder:text-gray-400 focus:border-[#ff2d9b] focus:ring-2 focus:ring-[#ff2d9b]/20 md:text-sm'
+
 const colunaDe = (aba: Aba) =>
   aba === 'coach' ? 'coach_id' : aba === 'funcionario' ? 'funcionario_id' : 'fornecedor_id'
 
@@ -69,7 +75,7 @@ function inferirTipoPix(chave: string): string {
 
 export default function DadosBancariosPage() {
   const supabase = createClient()
-  const { perfil, loading: carregandoAuth } = useAuth()
+  const { user, perfil, loading: carregandoAuth } = useAuth()
 
   const [aba, setAba] = useState<Aba>('coach')
   const [pessoas, setPessoas] = useState<Pessoa[]>([])
@@ -83,7 +89,8 @@ export default function DadosBancariosPage() {
   const [erro, setErro] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
 
-  const autorizado = perfil?.role === 'admin' || perfil?.role === 'coordenadora'
+  // Só Ricardo e Ju (decisão de 10/12/2026) — mesma regra da RLS (eh_rh()).
+  const autorizado = podeVerRH(user?.id)
 
   const carregar = useCallback(async () => {
     setCarregando(true)
@@ -266,23 +273,33 @@ export default function DadosBancariosPage() {
   }
 
   if (carregandoAuth) {
-    return <div className="p-6 text-white/70">Carregando…</div>
+    return (
+      <div className="flex items-center justify-center gap-2 py-16 text-gray-500">
+        <Loader2 size={18} className="animate-spin" />
+        Carregando…
+      </div>
+    )
   }
 
   if (!autorizado) {
-    return <div className="p-6 text-white/70">Sem permissão para acessar esta página.</div>
+    return <div className="p-6 text-sm text-gray-500">Sem permissão para acessar esta página.</div>
   }
 
   return (
-    <div className="min-h-screen bg-primary-900 p-4 sm:p-6 text-white">
-      <div className="mx-auto max-w-5xl">
-        <header className="mb-6">
-          <h1 className="text-2xl font-semibold">Dados bancários</h1>
-          <p className="mt-1 text-sm text-white/60">
-            Chave Pix ou conta de cada beneficiário. É o que permite enviar os pagamentos em
-            lote para o banco.
-          </p>
-        </header>
+    <div className="min-h-screen bg-[#f3f4f6] px-0 py-6 sm:px-8">
+      <div className="mx-auto max-w-5xl px-4 sm:px-0">
+        <div className="mb-6 flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ff2d9b]/10 text-[#ff2d9b]">
+            <Landmark size={20} />
+          </div>
+          <div>
+            <h1 className="text-xl font-bold text-gray-900">Dados bancários</h1>
+            <p className="text-sm text-gray-500">
+              Chave Pix ou conta de cada beneficiário. É o que permite enviar os pagamentos em
+              lote para o banco.
+            </p>
+          </div>
+        </div>
 
         <div className="mb-4 flex flex-wrap gap-2">
           {ABAS.map((a) => (
@@ -292,8 +309,10 @@ export default function DadosBancariosPage() {
                 setAba(a.id)
                 setEditando(null)
               }}
-              className={`rounded-lg px-4 py-2 text-sm transition ${
-                aba === a.id ? 'bg-[#ff2d9b] text-white' : 'bg-white/10 text-white/70 hover:bg-white/20'
+              className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
+                aba === a.id
+                  ? 'bg-[#ff2d9b] text-white'
+                  : 'border border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
               }`}
             >
               {a.label}
@@ -301,12 +320,11 @@ export default function DadosBancariosPage() {
           ))}
         </div>
 
-        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg bg-white/5 p-3">
-          <span className="text-sm">
-            <strong className="text-[#ff2d9b]">{prontos}</strong>
-            <span className="text-white/60"> de {total} cadastrados</span>
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-gray-200 bg-white p-3">
+          <span className="text-sm text-gray-600">
+            <strong className="text-[#ff2d9b]">{prontos}</strong> de {total} cadastrados
           </span>
-          <label className="flex items-center gap-2 text-sm text-white/70">
+          <label className="flex items-center gap-2 text-sm text-gray-600">
             <input
               type="checkbox"
               checked={soPendentes}
@@ -315,201 +333,226 @@ export default function DadosBancariosPage() {
             />
             Só pendentes
           </label>
-          <input
-            value={busca}
-            onChange={(e) => setBusca(e.target.value)}
-            placeholder="Buscar por nome"
-            className="ml-auto w-full rounded-lg bg-white/10 px-3 py-2 text-sm outline-none placeholder:text-white/40 sm:w-64"
-          />
+          <div className="relative ml-auto w-full sm:w-64">
+            <Search
+              size={16}
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+            />
+            <input
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              placeholder="Buscar por nome"
+              className={`${INPUT} pl-9`}
+            />
+          </div>
         </div>
 
         {aviso && (
-          <div className="mb-4 rounded-lg bg-emerald-500/15 px-4 py-3 text-sm text-emerald-200">
+          <div className="mb-4 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
             {aviso}
           </div>
         )}
-        {erro && (
-          <div className="mb-4 rounded-lg bg-red-500/15 px-4 py-3 text-sm text-red-200">{erro}</div>
-        )}
-
-        {carregando ? (
-          <div className="rounded-lg bg-white/5 p-6 text-white/60">Carregando…</div>
-        ) : visiveis.length === 0 ? (
-          <div className="rounded-lg bg-white/5 p-6 text-white/60">
-            {soPendentes ? 'Nenhum pendente nesta aba.' : 'Nada encontrado.'}
+        {erro && !editando && (
+          <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {erro}
           </div>
-        ) : (
-          <ul className="divide-y divide-white/10 overflow-hidden rounded-lg bg-white/5">
-            {visiveis.map((p) => {
-              const s = statusDe(p.id)
-              return (
-                <li key={p.id}>
-                  <button
-                    onClick={() => abrir(p)}
-                    className="flex w-full items-center justify-between gap-4 px-4 py-3 text-left hover:bg-white/5"
-                  >
-                    <span>
-                      <span className="block text-sm">{p.nome}</span>
-                      {p.documento && (
-                        <span className="block text-xs text-white/40">{p.documento}</span>
-                      )}
-                    </span>
-                    <span
-                      className={`shrink-0 rounded-full px-3 py-1 text-xs ${
-                        s.ok ? 'bg-emerald-500/20 text-emerald-200' : 'bg-amber-500/20 text-amber-200'
-                      }`}
-                    >
-                      {s.texto}
-                    </span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
         )}
 
-        {editando && (
-          <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-6">
-            <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-primary-900 p-5 sm:rounded-2xl">
-              <h2 className="text-lg font-semibold">{editando.nome}</h2>
-              <p className="mt-1 text-xs text-white/50">
-                Preencha a chave Pix, a conta bancária, ou as duas.
-              </p>
-
-              <div className="mt-5 space-y-4">
-                <div>
-                  <h3 className="mb-2 text-xs uppercase tracking-wider text-white/40">Pix</h3>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <input
-                      value={form.pix_chave ?? ''}
-                      onChange={(e) => campo('pix_chave', e.target.value)}
-                      placeholder="Chave Pix"
-                      className="rounded-lg bg-white/10 px-3 py-2 text-sm outline-none placeholder:text-white/40 sm:col-span-2"
-                    />
-                    <select
-                      value={form.pix_tipo ?? ''}
-                      onChange={(e) => campo('pix_tipo', e.target.value)}
-                      className="rounded-lg bg-white/10 px-3 py-2 text-sm outline-none"
+        <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
+          {carregando ? (
+            <div className="flex items-center justify-center gap-2 py-16 text-gray-500">
+              <Loader2 size={18} className="animate-spin" />
+              Carregando…
+            </div>
+          ) : visiveis.length === 0 ? (
+            <div className="py-16 text-center text-sm text-gray-500">
+              {soPendentes ? 'Nenhum pendente nesta aba.' : 'Nada encontrado.'}
+            </div>
+          ) : (
+            <ul className="divide-y divide-gray-100">
+              {visiveis.map((p) => {
+                const s = statusDe(p.id)
+                return (
+                  <li key={p.id}>
+                    <button
+                      onClick={() => abrir(p)}
+                      className="flex w-full items-center justify-between gap-4 px-4 py-3 text-left transition hover:bg-gray-50"
                     >
-                      <option value="">Tipo</option>
-                      {TIPOS_PIX.map((t) => (
-                        <option key={t.v} value={t.v}>
-                          {t.l}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
+                      <span>
+                        <span className="block text-sm font-medium text-gray-900">{p.nome}</span>
+                        {p.documento && (
+                          <span className="block text-xs text-gray-500">{p.documento}</span>
+                        )}
+                      </span>
+                      <span
+                        className={`inline-flex shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                          s.ok ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'
+                        }`}
+                      >
+                        {s.texto}
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </div>
+      </div>
 
-                <div>
-                  <h3 className="mb-2 text-xs uppercase tracking-wider text-white/40">
-                    Conta bancária
-                  </h3>
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
-                    <input
-                      value={form.banco_codigo ?? ''}
-                      onChange={(e) => campo('banco_codigo', e.target.value)}
-                      placeholder="Banco"
-                      className="col-span-1 rounded-lg bg-white/10 px-3 py-2 text-sm outline-none placeholder:text-white/40"
-                    />
-                    <input
-                      value={form.banco_nome ?? ''}
-                      onChange={(e) => campo('banco_nome', e.target.value)}
-                      placeholder="Nome do banco"
-                      className="col-span-1 rounded-lg bg-white/10 px-3 py-2 text-sm outline-none placeholder:text-white/40 sm:col-span-3"
-                    />
-                    <select
-                      value={form.conta_tipo ?? ''}
-                      onChange={(e) => campo('conta_tipo', e.target.value)}
-                      className="col-span-2 rounded-lg bg-white/10 px-3 py-2 text-sm outline-none"
-                    >
-                      <option value="">Tipo de conta</option>
-                      {TIPOS_CONTA.map((t) => (
-                        <option key={t.v} value={t.v}>
-                          {t.l}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      value={form.agencia ?? ''}
-                      onChange={(e) => campo('agencia', e.target.value)}
-                      placeholder="Agência"
-                      className="col-span-1 rounded-lg bg-white/10 px-3 py-2 text-sm outline-none placeholder:text-white/40 sm:col-span-2"
-                    />
-                    <input
-                      value={form.agencia_dv ?? ''}
-                      onChange={(e) => campo('agencia_dv', e.target.value)}
-                      placeholder="DV ag."
-                      className="col-span-1 rounded-lg bg-white/10 px-3 py-2 text-sm outline-none placeholder:text-white/40"
-                    />
-                    <input
-                      value={form.conta ?? ''}
-                      onChange={(e) => campo('conta', e.target.value)}
-                      placeholder="Conta"
-                      className="col-span-1 rounded-lg bg-white/10 px-3 py-2 text-sm outline-none placeholder:text-white/40 sm:col-span-2"
-                    />
-                    <input
-                      value={form.conta_dv ?? ''}
-                      onChange={(e) => campo('conta_dv', e.target.value)}
-                      placeholder="DV conta"
-                      className="col-span-1 rounded-lg bg-white/10 px-3 py-2 text-sm outline-none placeholder:text-white/40"
-                    />
-                  </div>
-                </div>
-
-                <details className="rounded-lg bg-white/5 p-3">
-                  <summary className="cursor-pointer text-xs uppercase tracking-wider text-white/40">
-                    Conta de terceiro
-                  </summary>
-                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <input
-                      value={form.titular_nome ?? ''}
-                      onChange={(e) => campo('titular_nome', e.target.value)}
-                      placeholder="Nome do titular"
-                      className="rounded-lg bg-white/10 px-3 py-2 text-sm outline-none placeholder:text-white/40"
-                    />
-                    <input
-                      value={form.titular_documento ?? ''}
-                      onChange={(e) => campo('titular_documento', e.target.value)}
-                      placeholder="CPF/CNPJ do titular"
-                      className="rounded-lg bg-white/10 px-3 py-2 text-sm outline-none placeholder:text-white/40"
-                    />
-                  </div>
-                </details>
-
-                <input
-                  value={form.observacao ?? ''}
-                  onChange={(e) => campo('observacao', e.target.value)}
-                  placeholder="Observação (opcional)"
-                  className="w-full rounded-lg bg-white/10 px-3 py-2 text-sm outline-none placeholder:text-white/40"
-                />
+      {editando && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4 py-6">
+          <div className="max-h-full w-full max-w-lg overflow-y-auto rounded-2xl bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
+              <div>
+                <h2 className="text-lg font-bold text-gray-900">{editando.nome}</h2>
+                <p className="text-xs text-gray-500">
+                  Preencha a chave Pix, a conta bancária, ou as duas.
+                </p>
               </div>
+              <button
+                onClick={() => setEditando(null)}
+                className="rounded-lg p-1.5 text-gray-400 transition hover:bg-gray-100 hover:text-gray-700"
+              >
+                <X size={18} />
+              </button>
+            </div>
 
+            <div className="space-y-5 px-6 py-5">
               {erro && (
-                <div className="mt-4 rounded-lg bg-red-500/15 px-3 py-2 text-sm text-red-200">
+                <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700">
                   {erro}
                 </div>
               )}
 
-              <div className="mt-6 flex gap-3">
-                <button
-                  onClick={() => setEditando(null)}
-                  className="flex-1 rounded-lg bg-white/10 px-4 py-2.5 text-sm hover:bg-white/20"
-                >
-                  Cancelar
-                </button>
-                <button
-                  onClick={salvar}
-                  disabled={salvando}
-                  className="flex-1 rounded-lg bg-[#ff2d9b] px-4 py-2.5 text-sm font-medium disabled:opacity-50"
-                >
-                  {salvando ? 'Salvando…' : 'Salvar'}
-                </button>
+              <div>
+                <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-gray-400">Pix</h3>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <input
+                    value={form.pix_chave ?? ''}
+                    onChange={(e) => campo('pix_chave', e.target.value)}
+                    placeholder="Chave Pix"
+                    className={`${INPUT} sm:col-span-2`}
+                  />
+                  <select
+                    value={form.pix_tipo ?? ''}
+                    onChange={(e) => campo('pix_tipo', e.target.value)}
+                    className={INPUT}
+                  >
+                    <option value="">Tipo</option>
+                    {TIPOS_PIX.map((t) => (
+                      <option key={t.v} value={t.v}>
+                        {t.l}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
+
+              <div>
+                <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-gray-400">
+                  Conta bancária
+                </h3>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
+                  <input
+                    value={form.banco_codigo ?? ''}
+                    onChange={(e) => campo('banco_codigo', e.target.value)}
+                    placeholder="Banco"
+                    className={`${INPUT} col-span-1`}
+                  />
+                  <input
+                    value={form.banco_nome ?? ''}
+                    onChange={(e) => campo('banco_nome', e.target.value)}
+                    placeholder="Nome do banco"
+                    className={`${INPUT} col-span-1 sm:col-span-3`}
+                  />
+                  <select
+                    value={form.conta_tipo ?? ''}
+                    onChange={(e) => campo('conta_tipo', e.target.value)}
+                    className={`${INPUT} col-span-2`}
+                  >
+                    <option value="">Tipo de conta</option>
+                    {TIPOS_CONTA.map((t) => (
+                      <option key={t.v} value={t.v}>
+                        {t.l}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    value={form.agencia ?? ''}
+                    onChange={(e) => campo('agencia', e.target.value)}
+                    placeholder="Agência"
+                    className={`${INPUT} col-span-1 sm:col-span-2`}
+                  />
+                  <input
+                    value={form.agencia_dv ?? ''}
+                    onChange={(e) => campo('agencia_dv', e.target.value)}
+                    placeholder="DV ag."
+                    className={`${INPUT} col-span-1`}
+                  />
+                  <input
+                    value={form.conta ?? ''}
+                    onChange={(e) => campo('conta', e.target.value)}
+                    placeholder="Conta"
+                    className={`${INPUT} col-span-1 sm:col-span-2`}
+                  />
+                  <input
+                    value={form.conta_dv ?? ''}
+                    onChange={(e) => campo('conta_dv', e.target.value)}
+                    placeholder="DV conta"
+                    className={`${INPUT} col-span-1`}
+                  />
+                </div>
+              </div>
+
+              <details className="rounded-xl border border-gray-200 p-3">
+                <summary className="cursor-pointer text-xs font-medium uppercase tracking-wide text-gray-400">
+                  Conta de terceiro
+                </summary>
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <input
+                    value={form.titular_nome ?? ''}
+                    onChange={(e) => campo('titular_nome', e.target.value)}
+                    placeholder="Nome do titular"
+                    className={INPUT}
+                  />
+                  <input
+                    value={form.titular_documento ?? ''}
+                    onChange={(e) => campo('titular_documento', e.target.value)}
+                    placeholder="CPF/CNPJ do titular"
+                    className={INPUT}
+                  />
+                </div>
+              </details>
+
+              <input
+                value={form.observacao ?? ''}
+                onChange={(e) => campo('observacao', e.target.value)}
+                placeholder="Observação (opcional)"
+                className={INPUT}
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 border-t border-gray-100 px-6 py-4">
+              <button
+                onClick={() => setEditando(null)}
+                disabled={salvando}
+                className="rounded-xl px-4 py-2.5 text-sm font-medium text-gray-600 transition hover:bg-gray-100 disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={salvar}
+                disabled={salvando}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#ff2d9b] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#e0277f] disabled:opacity-60"
+              >
+                {salvando && <Loader2 size={16} className="animate-spin" />}
+                {salvando ? 'Salvando…' : 'Salvar'}
+              </button>
             </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   )
 }

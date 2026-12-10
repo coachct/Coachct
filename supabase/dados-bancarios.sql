@@ -64,20 +64,11 @@ create unique index if not exists dados_bancarios_fornecedor_ativo_uniq
 
 alter table public.dados_bancarios enable row level security;
 
+-- Acesso: só Ricardo e Ju (decisão de 10/12/2026), pela mesma função do RH.
+-- Outros admins/coordenadoras (ex.: login Financeiro) não leem nem gravam.
 drop policy if exists fin_equipe_all on public.dados_bancarios;
-create policy fin_equipe_all on public.dados_bancarios
-  for all
-  using (
-    exists (
-      select 1 from perfis
-      where perfis.id = auth.uid()
-        and perfis.role = any (array['admin'::text, 'coordenadora'::text])
-    )
-  )
-  with check (
-    exists (
-      select 1 from perfis
-      where perfis.id = auth.uid()
-        and perfis.role = any (array['admin'::text, 'coordenadora'::text])
-    )
-  );
+drop policy if exists dados_bancarios_rh on public.dados_bancarios;
+create policy dados_bancarios_rh on public.dados_bancarios
+  for all to authenticated
+  using ((select public.eh_rh()))
+  with check ((select public.eh_rh()));
