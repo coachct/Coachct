@@ -394,6 +394,50 @@ export function resgatarNoShow(mensagem: string, textoFinal: string, historico?:
   return COPY_NOSHOW
 }
 
+// TRAVA DETERMINÍSTICA — NÃO CONCORDAR COM O PRINT DO CLIENTE (piso 100%, só em resposta com imagem).
+// O cliente manda um print da PRÓPRIA tela (app do parceiro, pagamento, reserva) e o modelo trata
+// o print como PROVA e CONFIRMA a versão dele: "pelo print dá pra ver que o check-in já aparece
+// como realizado... ou seja, foi registrado normalmente" (caso real Nathalia 10/12). Isso é dar
+// razão/validar a partir de uma imagem que ELE controla — proibido (regra NUNCA DÊ RAZÃO, itens
+// b/c). A verdade é o NOSSO sistema, não o print. Ricardo: "quando o cliente mandar print, PARA DE
+// FICAR CONCORDANDO COM ELES". Corta frase por frase: (1) a que cita o print/foto como prova de uma
+// conclusão e (2) a que confirma a versão do cliente (check-in/pagamento/reserva "registrado/feito/
+// tudo certo", "ou seja ... registrado"). Preserva o resto (encaminhamento neutro, pergunta); se
+// sobrar quase nada, manda linha neutra. SÓ roda quando veio imagem (gate temImagem).
+const RE_PRINT_PROVA = /(pel[oa]|n[oa]|d[oa])\s+(seu\s+|sua\s+)?(print|imagem|foto|captura|screenshot|comprovante|tela)\b[^.!?\n]{0,45}(d[áa]\s+pra\s+(ver|notar|perceber|confirmar|constatar)|aparece|mostra|vej[oa]|consigo\s+ver|t[áa]\s+l[áa]|est[áa]\s+l[áa]|confirma|comprova|deu\s+pra\s+ver)|(d[áa]\s+pra\s+(ver|notar|perceber|confirmar|constatar)|aparece|vej[oa]|consigo\s+ver|mostra|deu\s+pra\s+ver)\b[^.!?\n]{0,25}(pel[oa]|n[oa]|d[oa])\s+(seu\s+|sua\s+)?(print|imagem|foto|captura|screenshot|comprovante)|pel[oa]\s+que\s+voc[êe]\s+(mandou|enviou|mostrou|compartilhou|mandou)[^.!?\n]{0,40}(d[áa]\s+pra|aparece|mostra|vej[oa]|consigo|confirma|t[áa]|est[áa])/i
+const RE_CONFIRMA_VERSAO = /(check[\s-]?in|pagamento|reserva|plano|ativa[çc][ãa]o)\s+(foi|j[áa]\s+foi|est[áa]|t[áa]|aparece|foi\s+feito)\s*[^.!?\n]{0,22}(registrad|feit[oa]|realizad|confirmad|ativ[oa]|certo|ok\b|normal)|foi\s+(registrad\w*|feit[oa]|realizad\w*)\s+(normalmente|certinho|com\s+sucesso|sim|direitinho)|registrad\w*\s+com\s+sucesso|(ou\s+seja|isso\s+significa|portanto|ent[ãa]o)[,]?\s+[^.!?\n]{0,32}(registrad|feit[oa]|realizad|tudo\s+(certo|ok)|foi\s+confirmad|est[áa]\s+(ok|certo|tudo))|(est[áa]|t[áa]|deu|ficou)\s+tudo\s+(certo|certinho|ok)\b|est[áa]\s+(tudo\s+)?(certo|correto|ok)\b/i
+const FALLBACK_PRINT = 'Pra te ajudar certinho: o que vale é o que está no NOSSO sistema, não só o que aparece no print 😊 Me conta o que você precisa resolver que eu te oriento por aqui.'
+export function semConcordarComPrint(texto: string, temImagem = false): string {
+  const t = String(texto || '')
+  if (!temImagem) return t
+  if (!RE_PRINT_PROVA.test(t) && !RE_CONFIRMA_VERSAO.test(t)) return t
+  // Órfão: uma frase que começa minúscula ou com conector/traço é CONTINUAÇÃO da anterior (ex.:
+  // "...Check-in realizado!" + "no próprio app do TotalPass — com o ✅ verde."). Se a frase anterior
+  // foi cortada, a continuação vai junto (senão sobra um fraco pedaço do elogio ao print).
+  const cortarFrase = (f) => RE_PRINT_PROVA.test(f) || RE_CONFIRMA_VERSAO.test(f)
+  const ehOrfao = (f: string) => { const s = f.trim(); return /^[a-zà-ÿ]/.test(s) || /^[—\-–(]/.test(s) || /^(no|na|nos|nas|com|e|que|ou|pois|mas|ent[ãa]o|a[íi]|j[áa])\b/i.test(s) }
+  const limpo = t
+    .split('\n')
+    .map((linha) => {
+      if (!cortarFrase(linha)) return linha
+      const frases = linha.split(/(?<=[.!?…])\s+/)
+      const mantidas = []
+      let anteriorCortada = false
+      for (const f of frases) {
+        if (cortarFrase(f) || (anteriorCortada && ehOrfao(f))) { anteriorCortada = true; continue }
+        mantidas.push(f); anteriorCortada = false
+      }
+      return mantidas.join(' ').replace(/[ \t]+/g, ' ').trim()
+    })
+    .map((linha) => (/[A-Za-zÀ-ÿ0-9]/.test(linha) ? linha : ''))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+  // Sobrou só a pergunta genérica "tem mais alguma coisa?" ou quase nada → linha neutra.
+  const semPergGenerica = limpo.replace(/tem\s+mais\s+(alguma\s+)?(coisa|d[úu]vida)[^.!?\n]*[.!?]?/i, '').trim()
+  return /[A-Za-zÀ-ÿ0-9]/.test(semPergGenerica) && semPergGenerica.replace(/[^A-Za-zÀ-ÿ0-9]/g, '').length >= 25 ? limpo : FALLBACK_PRINT
+}
+
 // TRAVA DETERMINÍSTICA: a janela de agendamento (7 dias parceiro / 14 dias Coach CT Pro)
 // SEMPRE conta a partir de HOJE — nunca da data da compra/ativação/contratação do plano. O
 // modelo inventou "a antecedência de 14 dias funciona a partir do dia em que você comprou o
@@ -1977,7 +2021,8 @@ Agora é horário de pico de pedidos de CANCELAR / DESMARCAR treino em cima da h
   // inventar, sem prometer, sem resolver conta). Vai no bloco dinâmico (não cacheado).
   const guiaImagem = temImagem
     ? `\n\n# A PESSOA MANDOU UM PRINT/IMAGEM — LEIA E ENTENDA
-A última mensagem inclui uma IMAGEM (quase sempre um print da tela do app/site: reserva, erro, pagamento, plano). LEIA a imagem pra ENTENDER a real situação/dúvida da pessoa e responda com base nisso — valendo TODAS as regras acima (só o que está gravado, NUNCA invente, sem prometer, sem resolver conta; você INFORMA). Pode mencionar de leve o que vê SE ajudar ("vi que você está na tela de reservas do TotalPass..."). Se o print não deixar claro o que ela precisa, faça UMA pergunta curta. É PROIBIDO inventar texto, número, erro, horário ou status que não dá pra ver no print nem está na base.`
+A última mensagem inclui uma IMAGEM (quase sempre um print da tela do app/site: reserva, erro, pagamento, plano). LEIA a imagem pra ENTENDER a real situação/dúvida da pessoa e responda com base nisso — valendo TODAS as regras acima (só o que está gravado, NUNCA invente, sem prometer, sem resolver conta; você INFORMA). Pode mencionar de leve o que vê SE ajudar ("vi que você está na tela de reservas do TotalPass..."). Se o print não deixar claro o que ela precisa, faça UMA pergunta curta. É PROIBIDO inventar texto, número, erro, horário ou status que não dá pra ver no print nem está na base.
+ATENÇÃO (REGRA CRÍTICA): o print é o que o CLIENTE mostra — NÃO é prova nem confirmação da versão dele. LER o print pra entender NÃO é CONCORDAR com ele. É TERMINANTEMENTE PROIBIDO usar o print pra DAR RAZÃO / CONFIRMAR a alegação do cliente — ex.: "pelo print dá pra ver que o check-in já aparece como realizado", "ou seja, foi registrado normalmente", "pelo print está tudo certo", "você tem razão, deu certo". A VERDADE é o NOSSO sistema, não o print. Então: não valide o status que aparece no print (check-in/pagamento/reserva "feito/registrado/ok"), não conclua que "está tudo certo" a partir dele. Fique NEUTRO e objetivo: informe a regra/o caminho; o que for reserva/check-in de APP do parceiro é domínio DELES; o que precisar apurar na conta vai pra equipe SEM prometer resultado. (Regra "NUNCA DÊ RAZÃO" abaixo vale em dobro quando vem print.)`
     : ''
 
   const system: Anthropic.TextBlockParam[] = [
@@ -2081,7 +2126,7 @@ A última mensagem inclui uma IMAGEM (quase sempre um print da tela do app/site:
     // Revisor (barato) como rede: pega invenção/promessa. Aqui NÃO existe transferir —
     // se o revisor achar que a resposta não tem base, cai no fallback de informação.
     const finaliza = (tx: string) => {
-      const out = semSimDaHoje(semMultaProativa(finalizarTexto(tx, contextoCancel), perguntouMulta), reservaHoje, pedeTroca)
+      const out = semConcordarComPrint(semSimDaHoje(semMultaProativa(finalizarTexto(tx, contextoCancel), perguntouMulta), reservaHoje, pedeTroca), temImagem)
       // Diagnóstico: quando uma trava muda a resposta, guarda o original no log do servidor
       // (o banco só grava o que foi enviado — sem isso não dá pra saber o que a trava cortou).
       if (out !== tx) console.warn('[whatsapp-bot] trava alterou a resposta', JSON.stringify({ antes: tx, depois: out }))
