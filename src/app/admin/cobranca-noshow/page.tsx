@@ -170,7 +170,8 @@ export default function CobrancaNoShowPage() {
     const clubIds = (unidadesClub || []).map((u: any) => u.id)
     if (!clubIds.length) { setFaltas([]); return }
 
-    const { data: aulasIds } = await supabase.from('club_aulas').select('id').in('unidade_id', clubIds).eq('ativo', true)
+    // Sem filtro de aula ativa: aula desativada depois (troca de grade) ainda tem faltas a cobrar.
+    const { data: aulasIds } = await supabase.from('club_aulas').select('id').in('unidade_id', clubIds)
     const aulasIdList = (aulasIds || []).map((a: any) => a.id)
     if (!aulasIdList.length) { setFaltas([]); return }
 
