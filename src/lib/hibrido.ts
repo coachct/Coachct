@@ -505,6 +505,25 @@ const intOuNull = (v: string) => {
   return Number.isFinite(n) ? n : null
 }
 
+const palavras = (s: string) =>
+  (s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/\d+|[a-z]+\d*/g) || [])
+    .filter(p => !['c', 'com', 'e', 'de', 'do', 'da'].includes(p))
+    .map(p => (p === 'abs' ? 'abdominais' : p))
+// Mesma palavra, aceitando abreviação e plural ("agach" = "agachamentos"); número tem que ser igual
+const mesmaPalavra = (a: string, b: string) =>
+  a === b || (!/\d/.test(a + b) && (b.startsWith(a) || (a.length >= 4 && b.length >= 4 && a.startsWith(b))))
+
+/**
+ * A meta só repete o que a instrução já diz? A TV mostra instrução + meta, então a meta repetida
+ * fazia o exercício aparecer duas vezes no card (30/11 e 11/12). Só conta se o trecho inteiro estiver lá, em sequência.
+ */
+export function metaRepetida(instrucao: string, meta: string) {
+  const i = palavras(instrucao)
+  const m = palavras(meta)
+  if (m.length < 2) return false
+  return i.some((_, k) => k + m.length <= i.length && m.every((p, j) => mesmaPalavra(p, i[k + j])))
+}
+
 export function treinoDoBanco(r: any): Treino {
   const blocos: Bloco[] = (r.hibrido_blocos || [])
     .sort((a: any, b: any) => a.ordem - b.ordem)
@@ -528,7 +547,7 @@ export function treinoDoBanco(r: any): Treino {
           pessoas: txt(e.pessoas),
           modo_dupla: e.modo_dupla,
           instrucao: txt(e.instrucao),
-          meta: txt(e.meta),
+          meta: metaRepetida(txt(e.instrucao), txt(e.meta)) ? '' : txt(e.meta),
           carga_f: txt(e.carga_f),
           carga_m: txt(e.carga_m),
           esteira: txt(e.esteira),

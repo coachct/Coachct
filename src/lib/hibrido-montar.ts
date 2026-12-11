@@ -3,7 +3,7 @@
 // Dois modos: montar do zero (só o texto) ou ajustar (treino atual + o que mudar).
 
 import Anthropic from '@anthropic-ai/sdk'
-import { Bloco, EstacaoRow, Treino, novoId } from '@/lib/hibrido'
+import { Bloco, EstacaoRow, Treino, metaRepetida, novoId } from '@/lib/hibrido'
 
 const MODELO = process.env.HIBRIDO_MODELO || 'claude-opus-5-5'
 
@@ -115,6 +115,7 @@ REGRA PRINCIPAL: você NÃO decide nada pelo coach. Você só transcreve o que o
 - Se o texto contradiz uma regra fixa (ex.: 12 alunos na esteira sem dupla), monte como está e diga em duvidas.
 - Pessoas: o treino é montado para a Faixa 3 (até 40 alunos = 20 duplas) e cada estação é sempre feita em dupla ou sozinho. NUNCA coloque em faltou nem em duvidas postos, pessoas por estação ou quantos alunos correm. postos e pessoas das linhas do chão = null. Na Faixa 3, em grupos_ab: alunos_corrida = 20 e corrida_em_dupla = true (10 esteiras, 2 por código, metade da turma na esteira); se o texto disser outra coisa, siga o texto.
 - explicacao_desc: só o que o texto disser sobre a explicação (pode ficar ""). NÃO coloque a descrição da explicação em faltou: durante a explicação a TV mostra sozinha o mapa do treino montado (códigos, chão, esteira, tempos). Só o TEMPO da explicação entra em faltou se não vier no texto.
+- instrucao e meta aparecem JUNTAS na TV: nunca escreva a mesma coisa nas duas. instrucao = o exercício, com as repetições que fazem parte dele (ex.: "3 burpees + 3 flexões"); meta = só o alvo que ainda não está na instrucao (ex.: "100 metros cada", "1 vai e volta"). Se a instrucao já diz tudo, meta = "" e NÃO entra em faltou.
 - nome: curto, descritivo (ex.: "Esteira × 5 estações"). É o único campo que você pode criar se o texto não der.
 
 Modo AJUSTAR (quando vier um TREINO ATUAL junto):
@@ -176,7 +177,7 @@ function paraTreino(o: any, padrao: { faixa: number; duracao_seg: number }): Tre
       pessoas: e.pessoas == null ? '' : String(e.pessoas),
       modo_dupla: e.modo_dupla,
       instrucao: e.instrucao || '',
-      meta: e.meta || '',
+      meta: metaRepetida(e.instrucao || '', e.meta || '') ? '' : e.meta || '',
       carga_f: e.carga_f || '',
       carga_m: e.carga_m || '',
       esteira: b.formato !== 'todos' && e.estacao !== 'corrida' ? e.esteira || '' : '',
