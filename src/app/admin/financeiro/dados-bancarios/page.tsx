@@ -604,7 +604,7 @@ export default function DadosBancariosPage() {
 
               <details className="rounded-xl border border-gray-200 p-3">
                 <summary className="cursor-pointer text-xs font-medium uppercase tracking-wide text-gray-400">
-                  Conta de terceiro
+                  Titular da conta (nome completo e CPF/CNPJ)
                 </summary>
                 <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <input
