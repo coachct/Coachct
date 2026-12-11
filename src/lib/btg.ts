@@ -10,7 +10,17 @@
 //
 // Em produção o login tem de ser de usuário OPERADOR ou superior; usuário só
 // "desenvolvedor" gera token que falha nas chamadas (doc do BTG).
-import { SupabaseClient } from '@supabase/supabase-js'
+import { createClient, SupabaseClient } from '@supabase/supabase-js'
+
+/** Cliente service_role que SEMPRE lê fresco do banco. Sem o no-store o Next
+ *  cacheia o GET do Supabase e a conexão fica presa no 1º valor lido (mesmo
+ *  problema do totem). Use este em todas as rotas do BTG. */
+export function btgDb(): SupabaseClient {
+  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+    auth: { autoRefreshToken: false, persistSession: false },
+    global: { fetch: (input: any, init?: any) => fetch(input, { ...init, cache: 'no-store' }) },
+  })
+}
 
 export type AmbienteBTG = 'sandbox' | 'producao'
 

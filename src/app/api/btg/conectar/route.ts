@@ -3,14 +3,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { randomBytes } from 'crypto'
 import { exigirRH } from '@/lib/rh-docs'
-import { ambienteBTG, btgConfigurado, urlAutorizacao } from '@/lib/btg'
+import { ambienteBTG, btgConfigurado, btgDb, urlAutorizacao } from '@/lib/btg'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
+export const fetchCache = 'force-no-store'
 
 export async function POST(req: NextRequest) {
-  const { erro, userId, supabase } = await exigirRH(req)
+  const { erro, userId } = await exigirRH(req)
   if (erro) return erro
+  const supabase = btgDb()
   if (!btgConfigurado()) {
     return NextResponse.json({ error: 'Credenciais do BTG ainda não cadastradas na Vercel.' }, { status: 400 })
   }

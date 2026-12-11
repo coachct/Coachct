@@ -1,11 +1,11 @@
 // Cron diário: renova o acesso ao BTG para o refresh token (10 dias) nunca vencer.
 // Sem conexão feita ainda, não faz nada. GET = cron da Vercel (Bearer CRON_SECRET).
 import { NextRequest, NextResponse } from 'next/server'
-import { supabaseAdmin } from '@/lib/api-admin'
-import { ambienteBTG, btgConfigurado, renovar } from '@/lib/btg'
+import { ambienteBTG, btgConfigurado, btgDb, renovar } from '@/lib/btg'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
+export const fetchCache = 'force-no-store'
 
 const CRON_SECRET = process.env.CRON_SECRET || ''
 
@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
   }
   if (!btgConfigurado()) return NextResponse.json({ ok: true, pulado: 'sem credenciais' })
 
-  const supabase = supabaseAdmin()
+  const supabase = btgDb()
   const { data } = await supabase
     .from('btg_conexao')
     .select('ambiente')

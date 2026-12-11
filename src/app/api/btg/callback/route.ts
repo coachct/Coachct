@@ -1,12 +1,12 @@
 // Retorno do login do BTG Id (URI cadastrada no app do BTG). Confere o "state",
 // troca o código pelos tokens e volta para a tela de Dados bancários.
 import { NextRequest, NextResponse } from 'next/server'
-import { supabaseAdmin } from '@/lib/api-admin'
 import { podeVerRH } from '@/lib/rh'
-import { concluirLogin } from '@/lib/btg'
+import { btgDb, concluirLogin } from '@/lib/btg'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
+export const fetchCache = 'force-no-store'
 
 const TELA = 'https://www.justclubct.com.br/admin/financeiro/dados-bancarios'
 
@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
   const state = req.nextUrl.searchParams.get('state')
   if (!code || !state) return voltar('erro', 'retorno_incompleto')
 
-  const supabase = supabaseAdmin()
+  const supabase = btgDb()
   // Uso único: apaga e devolve na mesma operação.
   const { data: est } = await supabase
     .from('btg_oauth_estado')
