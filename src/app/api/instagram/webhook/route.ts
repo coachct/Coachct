@@ -13,7 +13,7 @@ import { waitUntil } from '@vercel/functions'
 import crypto from 'crypto'
 import { createServiceSupabase, registrarAcessoLgpd } from '@/lib/whatsapp/consultas'
 import { responderInstagram } from '@/lib/instagram/agente-info'
-import { enviarTextoInstagram, carregarHistoricoInstagram, salvarMensagemInstagram, emModoHumanoInstagram } from '@/lib/instagram/canal'
+import { enviarTextoInstagram, carregarHistoricoInstagram, salvarMensagemInstagram, emModoHumanoInstagram, marcarNaoEntregueInstagram } from '@/lib/instagram/canal'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -105,8 +105,15 @@ async function processar(igsid: string, texto: string): Promise<void> {
     // Silêncio DELIBERADO (resposta vazia): ex.: insistência sobre o fechamento de Pinheiros.
     if (!resposta.trim()) return
 
-    await salvarMensagemInstagram(supabase, { igsid, role: 'assistant', conteudo: resposta })
-    await enviarTextoInstagram(igsid, resposta)
+    const msgId = await salvarMensagemInstagram(supabase, { igsid, role: 'assistant', conteudo: resposta })
+    const envio = await enviarTextoInstagram(igsid, resposta)
+    // Envio falhou (depois dos retries): a resposta ficou salva mas NÃO chegou no cliente.
+    // Marca como não entregue pro painel mostrar o aviso (antes sumia só pro cliente e no
+    // painel parecia enviada — caso real 11/12).
+    if (!envio.ok && msgId) {
+      await marcarNaoEntregueInstagram(supabase, msgId, envio.erro ?? 'falha desconhecida')
+      console.error(`[instagram/webhook] resposta NÃO entregue a ${igsid}: ${envio.erro}`)
+    }
   } catch (e: any) {
     console.error('[instagram/webhook] erro no processamento:', e?.message)
   }

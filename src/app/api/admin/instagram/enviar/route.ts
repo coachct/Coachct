@@ -6,7 +6,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
-import { enviarTextoInstagram, salvarMensagemInstagram } from '@/lib/instagram/canal'
+import { enviarTextoInstagram, salvarMensagemInstagram, marcarNaoEntregueInstagram } from '@/lib/instagram/canal'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -36,8 +36,12 @@ export async function POST(req: NextRequest) {
     if (!igsid) return NextResponse.json({ error: 'Conversa inválida' }, { status: 400 })
     if (!texto) return NextResponse.json({ error: 'Mensagem vazia' }, { status: 400 })
 
-    await enviarTextoInstagram(igsid, texto)
-    await salvarMensagemInstagram(supabase, { igsid, role: 'assistant', conteudo: texto, autor: 'humano' })
+    const envio = await enviarTextoInstagram(igsid, texto)
+    const msgId = await salvarMensagemInstagram(supabase, { igsid, role: 'assistant', conteudo: texto, autor: 'humano' })
+    if (!envio.ok) {
+      if (msgId) await marcarNaoEntregueInstagram(supabase, msgId, envio.erro ?? 'falha desconhecida')
+      return NextResponse.json({ error: `Não consegui enviar pelo Instagram (${envio.erro ?? 'erro'}). Pode ter passado a janela de 24h do Direct.` }, { status: 502 })
+    }
 
     return NextResponse.json({ ok: true })
   } catch (e: any) {

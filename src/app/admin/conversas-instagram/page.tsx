@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
 import { createClient } from '@/lib/supabase'
-import { MessageCircle, Search, Bot, User, Send, Headset, Instagram, ArrowLeft } from 'lucide-react'
+import { MessageCircle, Search, Bot, User, Send, Headset, Instagram, ArrowLeft, AlertTriangle } from 'lucide-react'
 
 const LIMITE_MSGS = 3000
 
@@ -14,6 +14,8 @@ type Msg = {
   conteudo: string
   criado_em: string
   autor?: string | null
+  entregue?: boolean | null
+  erro_envio?: string | null
 }
 
 type Conversa = { igsid: string; ultima: string; ultimaEm: string; total: number }
@@ -253,6 +255,11 @@ export default function ConversasInstagramPage() {
                               {ehCliente ? <User size={11} /> : ehHumano ? <Headset size={11} /> : <Bot size={11} />} {quem}
                             </div>
                             <div className="text-sm whitespace-pre-wrap break-words">{m.conteudo}</div>
+                            {!ehCliente && m.entregue === false && (
+                              <div className="mt-1 flex items-center gap-1 rounded-md bg-red-50 text-red-700 border border-red-200 px-1.5 py-0.5 text-[10px] font-medium" title={m.erro_envio ?? ''}>
+                                <AlertTriangle size={11} /> Não entregue ao cliente — reenvie
+                              </div>
+                            )}
                             <div className={`text-[10px] mt-1 text-right ${horaCor}`}>{fmtHora(m.criado_em)}</div>
                           </div>
                         </div>
