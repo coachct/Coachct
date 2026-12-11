@@ -337,10 +337,19 @@ const copyHybridGeral = () => 'Sim, é no estilo HYROX! 🔥 O Running & Hybrid 
 // já está certa. Caso real: cliente confirmou "Running & Hybrid, isso" e o bot negou + escalou.
 const RE_NEGA_HYBRID = /n[ãa]o\s+(tem|temos|t[êe]m|existe|possu[íi]\w*|h[áa]|rola)\s+(uma?\s+|essa\s+|esse\s+|a\s+|o\s+|nenhum[ao]?\s+)?(modalidade|aula|treino|grade|op[çc][ãa]o)\s+(chamad|de\b|do\b|que|com|assim|dess[ae]|igual|no\s+estilo|hyrox|h[íi]brid|hybrid)|n[ãa]o\s+(temos|tem|existe|t[êe]m)[^.!?\n]{0,25}(hyrox|h[íi]brid|hybrid)|(hyrox|h[íi]brid|hybrid)[^.!?\n]{0,30}n[ãa]o\s+(existe|faz\s+parte|est[áa]\s+na\s+(nossa\s+)?grade|t[áa]\s+na\s+grade)/i
 const RE_AFIRMA_HYBRID = /(temos|tem|oferecemos|existe|rola)\s+(sim\s+)?(o\s+|a\s+)?(running\s*&\s*hybr|h[íi]brid|hybrid)\b(?!\s*['"’]?\s*(na|,|\.))|e\s+tem\s+tamb[ée]m\s+o?\s*(running\s*&|h[íi]brid|hybrid)|(running\s*&\s*hybr|h[íi]brid|hybrid)[^.!?\n]{0,25}(nossa\s+)?modalidade\s+nova|modalidade\s+nova\s*\(estilo/i
+// PERGUNTA "é parecido/tipo hyrox?" = confirmação curta (pedido do Ricardo 11/12): quando a
+// pessoa só quer confirmar se o treino é tipo/parecido com Hyrox, a resposta é UMA linha ("Sim, é
+// o nosso formato de Hyrox!") — não a cópia inteira do Running & Hybrid de novo (evita repetir o
+// textão numa pergunta de sim/não). Gate na MENSAGEM atual: precisa citar hyrox + palavra de
+// semelhança. NÃO pega "o que é hyrox?"/"como funciona" (aí sim vale a explicação completa).
+const RE_PARECIDO_HYROX = /(parecid|semelhant|\bparece\b|(?:^|[\s,])é\s+(tipo|igual|como|a\s+mesma\s+coisa|o\s+mesmo)|igual\s+a[o]?\b|mesma\s+coisa|tem\s+a\s+ver)[^?\n.!]{0,30}hyrox|hyrox[^?\n.!]{0,30}(parecid|semelhant|\bparece\b|(?:^|[\s,])é\s+(tipo|igual|como)|igual|mesma\s+coisa)/i
+const COPY_PARECIDO_HYROX = 'Sim, é o nosso formato de Hyrox! 💪'
 export function resgatarHybrid(mensagem: string, textoFinal: string, historico?: Array<{ content?: string }>): string {
   const msg = String(mensagem || '')
   const txt = String(textoFinal || '')
   const histTxt = (historico || []).slice(-4).map((t) => String(t?.content || '')).join('\n')
+  // "é parecido/tipo hyrox?" → confirmação curta, sem repetir a cópia inteira.
+  if (RE_PARECIDO_HYROX.test(msg)) return COPY_PARECIDO_HYROX
   // Negou parceiro: basta o assunto ser Hybrid em QUALQUER lugar (mensagem, histórico ou resposta).
   if (RE_NEGA_PARCEIRO.test(txt) && (RE_PERGUNTA_HYBRID.test(msg) || RE_PERGUNTA_HYBRID.test(histTxt) || RE_PERGUNTA_HYBRID.test(txt))) return copyHybridParceiro()
   // Negou a própria modalidade (Hyrox / Running & Hybrid NÃO existe) e NÃO afirmou o Hybrid em
