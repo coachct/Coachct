@@ -36,14 +36,14 @@ export async function POST(req: NextRequest) {
 
     const externalId = randomUUID()
     const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })
-    const pagamento = {
+    const pagamento: { items: unknown[] } = {
       items: [
         {
           tags: { externalId },
           type: 'PIX_KEY',
           detail: {
             creditParty: { name: 'Teste Coach', taxId: '12345678909' },
-            key: { value: 'teste@justclub.com.br', type: 'EMAIL' },
+            key: { value: 'teste@justclub.com.br' },
           },
           description: 'Teste Just Club & CT',
           internalDescription: 'Teste de integracao (sandbox)',
@@ -53,6 +53,10 @@ export async function POST(req: NextRequest) {
           paymentDate: hoje,
         },
       ],
+    }
+    // Só sandbox: permite testar variações do formato sem publicar de novo.
+    if (Array.isArray(body?.items) && body.items.length > 0 && body.items.length <= 20) {
+      pagamento.items = body.items
     }
     const r = await chamarBTG(supabase, 'POST', `/${empresa}/banking/payments`, pagamento, {
       'api-version': '2026-05-18',
