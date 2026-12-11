@@ -157,6 +157,44 @@ export async function tokenBTG(supabase: SupabaseClient): Promise<string> {
   return novo.access_token
 }
 
+/** CNPJ (só números) da empresa pagadora em cada ambiente. No sandbox o BTG
+ *  só tem a empresa fictícia dele; em produção vem de BTG_COMPANY_ID. */
+export function empresaBTG(): string {
+  if (ambienteBTG() === 'sandbox') return '30306294000145'
+  return (process.env.BTG_COMPANY_ID || '').replace(/\D/g, '')
+}
+
+/** Chamada autenticada à API do BTG. Devolve status e corpo como vieram
+ *  (o BTG responde 207 em lote parcial, então não dá para olhar só r.ok). */
+export async function chamarBTG(
+  supabase: SupabaseClient,
+  metodo: 'GET' | 'POST' | 'DELETE',
+  caminho: string,
+  corpo?: unknown,
+  cabecalhos: Record<string, string> = {},
+): Promise<{ status: number; corpo: unknown }> {
+  const token = await tokenBTG(supabase)
+  const r = await fetch(`${urlApiBTG()}${caminho}`, {
+    method: metodo,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/json',
+      ...(corpo !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...cabecalhos,
+    },
+    body: corpo !== undefined ? JSON.stringify(corpo) : undefined,
+    cache: 'no-store',
+  })
+  const texto = await r.text()
+  let json: unknown = texto
+  try {
+    json = texto ? JSON.parse(texto) : null
+  } catch {
+    // corpo não-JSON: devolve o texto
+  }
+  return { status: r.status, corpo: json }
+}
+
 /** Situação da conexão para a tela (sem token nenhum). */
 export async function statusBTG(supabase: SupabaseClient) {
   const { data } = await supabase
