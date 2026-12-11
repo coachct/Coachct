@@ -1,0 +1,304 @@
+// "Pagamentos do dia": monta a lista de despesas a pagar com o Pix de cada
+// beneficiário e envia o lote ao BTG. Só servidor.
+//
+// Regras:
+// - Nada aqui marca despesa como paga. O BTG recebe o lote e os pagamentos
+//   ficam aguardando aprovação no app/internet banking do BTG.
+// - Só entra no lote: despesa em aberto, com beneficiário ligado (coach,
+//   funcionário ou fornecedor), Pix ativo cadastrado e forma de pagamento que
+//   não seja boleto, débito automático ou cartão.
+// - Uma despesa não pode ter dois envios "vivos" (índice único no banco).
+import { randomUUID } from 'crypto'
+import { SupabaseClient } from '@supabase/supabase-js'
+import { ambienteBTG, chamarBTG, empresaBTG } from '@/lib/btg'
+
+export type LinhaPagamento = {
+  id: string
+  descricao: string
+  valor: number
+  vencimento: string
+  origem: string | null
+  forma: string | null
+  beneficiario: { tipo: 'coach' | 'funcionario' | 'fornecedor'; nome: string } | null
+  pix: { chave: string; tipo: string | null } | null
+  envio: { status: string; enviadoEm: string; erro: string | null } | null
+  elegivel: boolean
+  motivo: string | null
+  // Só servidor (não vai para a tela):
+  _titularNome?: string
+  _documento?: string | null
+}
+
+const FORMAS_FORA = ['boleto', 'débito automático', 'debito automatico', 'cartão', 'cartao']
+const VIVOS = ['enviado', 'aprovado', 'confirmado']
+
+const so = (s: string | null | undefined) => (s || '').replace(/\D/g, '')
+
+/** Chave no formato que o Pix espera. */
+export function normalizarChave(chave: string, tipo: string | null): string {
+  const c = chave.trim()
+  if (tipo === 'email') return c.toLowerCase()
+  if (tipo === 'cpf' || tipo === 'cnpj') return so(c)
+  if (tipo === 'telefone') {
+    const d = so(c)
+    if (d.length === 10 || d.length === 11) return `+55${d}`
+    return `+${d}`
+  }
+  return c.toLowerCase()
+}
+
+export function hojeSP(): string {
+  return new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })
+}
+
+/** Despesas em aberto do dia (e, se pedido, as atrasadas), já com Pix e status de envio. */
+export async function listarPagamentos(
+  supabase: SupabaseClient,
+  data: string,
+  opcoes: { atrasadas?: boolean; ids?: string[] } = {},
+): Promise<LinhaPagamento[]> {
+  let q = supabase
+    .from('despesas')
+    .select('id, descricao, valor, vencimento, origem, forma_pagamento, fornecedor_id, funcionario_id, coach_pagamento_id')
+    .is('excluido_em', null)
+    .eq('pago', false)
+    .order('vencimento')
+    .order('valor', { ascending: false })
+    .limit(500)
+  if (opcoes.ids) q = q.in('id', opcoes.ids)
+  else if (opcoes.atrasadas) q = q.lte('vencimento', data)
+  else q = q.eq('vencimento', data)
+  const { data: desp, error } = await q
+  if (error) throw new Error('Não consegui ler as despesas.')
+  const lista = desp || []
+  if (!lista.length) return []
+
+  const uniq = (xs: (string | null)[]) => Array.from(new Set(xs.filter(Boolean))) as string[]
+  const cpIds = uniq(lista.map((d) => d.coach_pagamento_id))
+  const { data: cps } = cpIds.length
+    ? await supabase.from('coach_pagamentos').select('id, coach_id').in('id', cpIds)
+    : { data: [] as { id: string; coach_id: string }[] }
+  const coachDe = new Map((cps || []).map((c) => [c.id, c.coach_id as string]))
+
+  const coachIds = uniq(Array.from(coachDe.values()))
+  const funcIds = uniq(lista.map((d) => d.funcionario_id))
+  const fornIds = uniq(lista.map((d) => d.fornecedor_id))
+
+  const [coaches, funcs, forns, dados, envios] = await Promise.all([
+    coachIds.length ? supabase.from('coaches').select('id, nome, cpf').in('id', coachIds) : { data: [] },
+    funcIds.length ? supabase.from('funcionarios').select('id, nome').in('id', funcIds) : { data: [] },
+    fornIds.length ? supabase.from('fornecedores').select('id, nome, documento').in('id', fornIds) : { data: [] },
+    supabase
+      .from('dados_bancarios')
+      .select('coach_id, funcionario_id, fornecedor_id, pix_chave, pix_tipo, titular_nome, titular_documento')
+      .eq('ativo', true),
+    supabase
+      .from('btg_pagamentos')
+      .select('despesa_id, status, enviado_em, erro')
+      .eq('ambiente', ambienteBTG())
+      .in('despesa_id', lista.map((d) => d.id))
+      .order('enviado_em', { ascending: false }),
+  ])
+
+  type Pessoa = { id: string; nome: string; cpf?: string | null; documento?: string | null }
+  const mapa = (xs: unknown) => new Map(((xs as Pessoa[]) || []).map((p) => [p.id, p]))
+  const mCoach = mapa(coaches.data)
+  const mFunc = mapa(funcs.data)
+  const mForn = mapa(forns.data)
+
+  type Dado = {
+    coach_id: string | null
+    funcionario_id: string | null
+    fornecedor_id: string | null
+    pix_chave: string | null
+    pix_tipo: string | null
+    titular_nome: string | null
+    titular_documento: string | null
+  }
+  const dadosL = (dados.data as Dado[]) || []
+  const dadoCoach = new Map(dadosL.filter((x) => x.coach_id).map((x) => [x.coach_id!, x]))
+  const dadoFunc = new Map(dadosL.filter((x) => x.funcionario_id).map((x) => [x.funcionario_id!, x]))
+  const dadoForn = new Map(dadosL.filter((x) => x.fornecedor_id).map((x) => [x.fornecedor_id!, x]))
+
+  // Último envio de cada despesa (lista já vem do mais novo para o mais velho).
+  const ultimoEnvio = new Map<string, { status: string; enviado_em: string; erro: string | null }>()
+  for (const e of (envios.data as { despesa_id: string; status: string; enviado_em: string; erro: string | null }[]) || []) {
+    if (!ultimoEnvio.has(e.despesa_id)) ultimoEnvio.set(e.despesa_id, e)
+  }
+
+  return lista.map((d) => {
+    let beneficiario: LinhaPagamento['beneficiario'] = null
+    let dado: Dado | undefined
+    let documento: string | null = null
+    const coachId = d.coach_pagamento_id ? coachDe.get(d.coach_pagamento_id) : undefined
+    if (coachId && mCoach.get(coachId)) {
+      const p = mCoach.get(coachId)!
+      beneficiario = { tipo: 'coach', nome: p.nome }
+      dado = dadoCoach.get(coachId)
+      documento = p.cpf ?? null
+    } else if (d.funcionario_id && mFunc.get(d.funcionario_id)) {
+      beneficiario = { tipo: 'funcionario', nome: mFunc.get(d.funcionario_id)!.nome }
+      dado = dadoFunc.get(d.funcionario_id)
+    } else if (d.fornecedor_id && mForn.get(d.fornecedor_id)) {
+      const p = mForn.get(d.fornecedor_id)!
+      beneficiario = { tipo: 'fornecedor', nome: p.nome }
+      dado = dadoForn.get(d.fornecedor_id)
+      documento = p.documento ?? null
+    }
+
+    const env = ultimoEnvio.get(d.id)
+    const envio = env ? { status: env.status, enviadoEm: env.enviado_em, erro: env.erro } : null
+    const pix = dado?.pix_chave ? { chave: dado.pix_chave, tipo: dado.pix_tipo } : null
+    const forma = (d.forma_pagamento || '').toLowerCase()
+    const valor = Number(d.valor) || 0
+
+    let motivo: string | null = null
+    if (envio && VIVOS.includes(envio.status)) motivo = 'Já enviado ao BTG'
+    else if (FORMAS_FORA.includes(forma)) motivo = `${d.forma_pagamento}: fora do lote`
+    else if (!beneficiario) motivo = 'Sem beneficiário ligado'
+    else if (!pix) motivo = 'Sem Pix cadastrado'
+    else if (valor <= 0) motivo = 'Valor zerado'
+
+    return {
+      id: d.id,
+      descricao: d.descricao,
+      valor,
+      vencimento: d.vencimento,
+      origem: d.origem,
+      forma: d.forma_pagamento,
+      beneficiario,
+      pix,
+      envio,
+      elegivel: !motivo,
+      motivo,
+      _titularNome: dado?.titular_nome || beneficiario?.nome,
+      _documento: so(dado?.titular_documento) || so(documento) || null,
+    }
+  })
+}
+
+function contaDebito(): { branchCode: string; number: string } {
+  if (ambienteBTG() === 'sandbox') return { branchCode: '50', number: '000000050' }
+  const agencia = so(process.env.BTG_CONTA_AGENCIA)
+  const conta = so(process.env.BTG_CONTA_NUMERO)
+  if (!agencia || !conta || !empresaBTG()) {
+    throw new Error('Faltam BTG_COMPANY_ID, BTG_CONTA_AGENCIA ou BTG_CONTA_NUMERO na Vercel.')
+  }
+  return { branchCode: agencia, number: conta }
+}
+
+export type ResultadoEnvio = { enviados: number; recusados: number; ignorados: number; erros: string[] }
+
+/** Envia ao BTG as despesas pedidas que ainda forem elegíveis (confere tudo de novo no servidor). */
+export async function enviarLote(
+  supabase: SupabaseClient,
+  despesaIds: string[],
+  userId: string,
+): Promise<ResultadoEnvio> {
+  const debito = contaDebito()
+  const hoje = hojeSP()
+  const linhas = await listarPagamentos(supabase, hoje, { ids: despesaIds })
+  const elegiveis = linhas.filter((l) => l.elegivel)
+  const res: ResultadoEnvio = { enviados: 0, recusados: 0, ignorados: despesaIds.length - elegiveis.length, erros: [] }
+
+  for (let i = 0; i < elegiveis.length; i += 20) {
+    const bloco = elegiveis.slice(i, i + 20)
+
+    // 1) Reserva no banco ANTES de mandar: o índice único impede envio duplicado.
+    const registros = bloco.map((l) => ({
+      ambiente: ambienteBTG(),
+      despesa_id: l.id,
+      external_id: randomUUID(),
+      valor: l.valor,
+      beneficiario_nome: l._titularNome || l.beneficiario!.nome,
+      pix_chave: normalizarChave(l.pix!.chave, l.pix!.tipo),
+      data_pagamento: hoje,
+      enviado_por: userId,
+    }))
+    const reservados: typeof registros = []
+    for (const r of registros) {
+      const { error } = await supabase.from('btg_pagamentos').insert(r)
+      if (error) {
+        res.ignorados++
+        continue
+      }
+      reservados.push(r)
+    }
+    if (!reservados.length) continue
+
+    const doc = new Map(bloco.map((l) => [l.id, l._documento]))
+    const desc = new Map(bloco.map((l) => [l.id, l.descricao]))
+    const items = reservados.map((r) => {
+      const taxId = doc.get(r.despesa_id)
+      return {
+        tags: { externalId: r.external_id },
+        type: 'PIX_KEY',
+        detail: {
+          creditParty: { name: r.beneficiario_nome, ...(taxId ? { taxId } : {}) },
+          key: { value: r.pix_chave },
+        },
+        description: 'Just Club & CT',
+        internalDescription: (desc.get(r.despesa_id) || 'Pagamento').slice(0, 140),
+        amount: Number(r.valor.toFixed(2)),
+        debitParty: debito,
+        paymentDate: hoje,
+      }
+    })
+
+    // 2) Manda o bloco.
+    let status = 0
+    let corpo: unknown = null
+    let falhaRede: string | null = null
+    try {
+      const r = await chamarBTG(supabase, 'POST', `/${empresaBTG()}/banking/payments`, { items }, {
+        'api-version': '2026-05-18',
+        'x-idempotency-key': reservados[0].external_id,
+      })
+      status = r.status
+      corpo = r.corpo
+    } catch (e) {
+      falhaRede = e instanceof Error ? e.message : 'erro'
+    }
+
+    // 3) Grava o resultado de cada item.
+    const c = (corpo || {}) as { batchId?: string; error?: string; message?: string; items?: unknown[] }
+    const itensResp = Array.isArray(c.items) ? (c.items as Record<string, unknown>[]) : null
+    for (let k = 0; k < reservados.length; k++) {
+      const r = reservados[k]
+      let novoStatus = 'enviado'
+      let erro: string | null = null
+      if (falhaRede) {
+        // Não sabemos se o BTG recebeu: fica travado como enviado, para conferir no BTG.
+        erro = `Sem resposta do BTG (conferir no app antes de reenviar): ${falhaRede}`.slice(0, 500)
+      } else if (status >= 400) {
+        novoStatus = 'recusado'
+        erro = String(c.error || c.message || `HTTP ${status}`).slice(0, 500)
+      } else if (itensResp && itensResp[k]) {
+        const it = itensResp[k]
+        const st = Number(it.status || it.statusCode || 0)
+        if (st >= 400 || it.error) {
+          novoStatus = 'recusado'
+          erro = String(it.error || it.message || `HTTP ${st}`).slice(0, 500)
+        }
+      }
+      const pid = itensResp?.[k] && (itensResp[k].paymentId || itensResp[k].id)
+      await supabase
+        .from('btg_pagamentos')
+        .update({
+          status: novoStatus,
+          erro,
+          http_status: status || null,
+          batch_id: c.batchId ?? null,
+          payment_id: pid ? String(pid) : null,
+          resposta: corpo as object,
+          atualizado_em: new Date().toISOString(),
+        })
+        .eq('external_id', r.external_id)
+      if (novoStatus === 'recusado') {
+        res.recusados++
+        if (erro && !res.erros.includes(erro)) res.erros.push(erro)
+      } else res.enviados++
+    }
+  }
+  return res
+}

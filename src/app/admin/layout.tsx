@@ -193,11 +193,12 @@ function comRH(itens: typeof nav) {
 // Dados bancários: só Ricardo e Ju (decisão de 10/12/2026). Entra no grupo
 // Financeiro & Relatórios logo depois de Fornecedores. A trava real é a RLS (eh_rh()).
 const itemDadosBancarios = { label: 'Dados bancários', href: '/admin/financeiro/dados-bancarios' }
+const itemPagamentosDia = { label: 'Pagamentos do dia', href: '/admin/financeiro/pagamentos-do-dia' }
 function comDadosBancarios(itens: typeof nav) {
   return itens.map(g => {
     if (g.label !== 'Financeiro & Relatórios') return g
     const i = g.children.findIndex(c => c.href === '/admin/financeiro/fornecedores')
-    return { ...g, children: [...g.children.slice(0, i + 1), itemDadosBancarios, ...g.children.slice(i + 1)] }
+    return { ...g, children: [...g.children.slice(0, i + 1), itemDadosBancarios, itemPagamentosDia, ...g.children.slice(i + 1)] }
   })
 }
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
