@@ -634,11 +634,17 @@ async function resolverPorCadastro(
   // aparecer no painel /admin/conversas, e responde ao cliente. Retorna null.
   // ANTI-LOOP: se a resposta for IGUAL à última que mandamos, não repete — em vez
   // disso encaminha pra equipe (marca "aguardando atendimento" no painel).
-  const responder = async (msg: string): Promise<null> => {
+  // ehInfo=true → a msg é uma RESPOSTA do balcão (responderInfo). Nesse caso NÃO escalamos
+  // só porque o texto repetiu: o cliente pode ter feito uma pergunta parecida e a resposta
+  // certa (ex.: a cópia fixa do Running & Hybrid via resgatarHybrid) é a mesma — transferir aí
+  // é absurdo (caso real 11/12: perguntou "são parecidos com o hyrox?" logo depois da resposta
+  // de HYROX e o anti-loop transferiu). O "não sei" genuíno já é sinalizado fora (linha ~696,
+  // /equipe te responde/). O anti-loop → escalar vale SÓ pras mensagens de sistema/identificação.
+  const responder = async (msg: string, ehInfo = false): Promise<null> => {
     let saida = msg
     const ultima = await ultimaRespostaAssistente(supabase, telefone)
     const norm = (s: string) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim()
-    if (ultima && norm(ultima) === norm(msg)) {
+    if (!ehInfo && ultima && norm(ultima) === norm(msg)) {
       await marcarAguardandoHumano(supabase, telefone)
       saida = MSG_ESCALAR
     }
@@ -694,7 +700,7 @@ async function resolverPorCadastro(
   const resp = await responderInfo({ supabase, mensagem: texto, historico: hist })
   // Se o bot não soube e disse "a equipe te responde", sinaliza no painel pro Ricardo ver.
   if (/equipe te responde/i.test(resp.texto)) await marcarAguardandoHumano(supabase, telefone)
-  return responder(resp.texto)
+  return responder(resp.texto, true)
 }
 
 /** Extrai o primeiro e-mail que aparecer na mensagem (ou null). */
