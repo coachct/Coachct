@@ -25,6 +25,12 @@ export async function POST(req: NextRequest) {
   const empresa = empresaBTG()
 
   try {
+    if (body?.acao === 'listar') {
+      const r = await chamarBTG(supabase, 'GET', `/${empresa}/banking/payments`, undefined, {
+        'api-version': '2026-05-18',
+      })
+      return NextResponse.json(r)
+    }
     if (body?.acao === 'consultar') {
       const id = String(body.id || '').replace(/[^\w-]/g, '')
       if (!id) return NextResponse.json({ error: 'Falta o id.' }, { status: 400 })
@@ -49,7 +55,8 @@ export async function POST(req: NextRequest) {
           internalDescription: 'Teste de integracao (sandbox)',
           amount: 0.01,
           // Conta de débito do exemplo da documentação (empresa fictícia do sandbox).
-          debitParty: { branchCode: '50', number: '000000050', bankCode: '208', type: 'CC' },
+          // O sandbox recusa bankCode e type (que aparecem no exemplo da doc).
+          debitParty: { branchCode: '50', number: '000000050' },
           paymentDate: hoje,
         },
       ],
