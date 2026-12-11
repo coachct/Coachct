@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
 
   try {
     if (body?.acao === 'listar') {
-      const r = await chamarBTG(supabase, 'GET', `/${empresa}/banking/payments`, undefined, {
+      const r = await chamarBTG(supabase, 'GET', `/${empresa}/banking/payments?pageSize=10&pageNumber=1`, undefined, {
         'api-version': '2026-05-18',
       })
       return NextResponse.json(r)
