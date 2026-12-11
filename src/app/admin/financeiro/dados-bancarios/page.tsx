@@ -92,6 +92,58 @@ export default function DadosBancariosPage() {
   // Só Ricardo e Ju (decisão de 10/12/2026) — mesma regra da RLS (eh_rh()).
   const autorizado = podeVerRH(user?.id)
 
+  // Conexão com o BTG (login BTG Id). Status vem do servidor, sem token nenhum.
+  type StatusBTG = {
+    ambiente: string
+    configurado: boolean
+    conectado: boolean
+    renovadoEm: string | null
+    expiraEm: string | null
+    ultimoErro: string | null
+  }
+  const [btg, setBtg] = useState<StatusBTG | null>(null)
+  const [btgMsg, setBtgMsg] = useState<{ ok: boolean; texto: string } | null>(null)
+  const [conectando, setConectando] = useState(false)
+
+  async function cabecalhoAuth() {
+    const { data } = await supabase.auth.getSession()
+    return { Authorization: `Bearer ${data.session?.access_token || ''}` }
+  }
+
+  const carregarBtg = useCallback(async () => {
+    try {
+      const r = await fetch('/api/btg/status', { headers: await cabecalhoAuth() })
+      if (r.ok) setBtg(await r.json())
+    } catch {
+      // status é só informativo
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [supabase])
+
+  useEffect(() => {
+    if (!autorizado) return
+    void carregarBtg()
+    const p = new URLSearchParams(window.location.search)
+    const r = p.get('btg')
+    if (r === 'ok') setBtgMsg({ ok: true, texto: 'BTG conectado.' })
+    if (r === 'erro') setBtgMsg({ ok: false, texto: `Não deu para conectar o BTG (${p.get('motivo') || 'erro'}).` })
+    if (r) window.history.replaceState(null, '', window.location.pathname)
+  }, [autorizado, carregarBtg])
+
+  async function conectarBtg() {
+    setConectando(true)
+    setBtgMsg(null)
+    try {
+      const r = await fetch('/api/btg/conectar', { method: 'POST', headers: await cabecalhoAuth() })
+      const j = await r.json()
+      if (!r.ok || !j.url) throw new Error(j.error || 'Falha ao iniciar o login.')
+      window.location.href = j.url
+    } catch (e) {
+      setBtgMsg({ ok: false, texto: e instanceof Error ? e.message : 'Falha ao iniciar o login.' })
+      setConectando(false)
+    }
+  }
+
   const carregar = useCallback(async () => {
     setCarregando(true)
     setErro(null)
@@ -300,6 +352,51 @@ export default function DadosBancariosPage() {
             </p>
           </div>
         </div>
+
+        {btg && (
+          <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-gray-200 bg-white p-3">
+            <span className="text-sm text-gray-700">
+              <strong>Conexão BTG</strong>
+              {btg.ambiente === 'sandbox' && (
+                <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700">
+                  teste
+                </span>
+              )}
+            </span>
+            {!btg.configurado ? (
+              <span className="text-sm text-gray-500">Credenciais ainda não cadastradas na Vercel.</span>
+            ) : btg.conectado ? (
+              <span className="inline-flex rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-700">
+                Conectado
+                {btg.expiraEm && ` · renova sozinho (vale até ${new Date(btg.expiraEm).toLocaleDateString('pt-BR')})`}
+              </span>
+            ) : (
+              <span className="inline-flex rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-700">
+                Não conectado
+              </span>
+            )}
+            {btg.ultimoErro && <span className="text-xs text-red-600">Último erro: {btg.ultimoErro}</span>}
+            {btg.configurado && (
+              <button
+                onClick={conectarBtg}
+                disabled={conectando}
+                className="ml-auto inline-flex items-center gap-2 rounded-xl bg-[#ff2d9b] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#e0277f] disabled:opacity-60"
+              >
+                {conectando && <Loader2 size={16} className="animate-spin" />}
+                {btg.conectado ? 'Reconectar BTG' : 'Conectar BTG'}
+              </button>
+            )}
+          </div>
+        )}
+        {btgMsg && (
+          <div
+            className={`mb-4 rounded-xl border px-4 py-3 text-sm ${
+              btgMsg.ok ? 'border-green-200 bg-green-50 text-green-700' : 'border-red-200 bg-red-50 text-red-700'
+            }`}
+          >
+            {btgMsg.texto}
+          </div>
+        )}
 
         <div className="mb-4 flex flex-wrap gap-2">
           {ABAS.map((a) => (
