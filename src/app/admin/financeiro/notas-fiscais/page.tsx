@@ -5,9 +5,9 @@ import { useAuth } from '@/hooks/useAuth'
 import { useRouter } from 'next/navigation'
 import { FileText, RefreshCw, Send, XCircle, AlertTriangle, CheckCircle, Clock, Ban, X } from 'lucide-react'
 
-// Emissão MANUAL de NFS-e (NFE.io) das vendas de balcão. Só admin.
-// A lista vem da RPC notas_fiscais_vendas, que já tira venda do site, multa no
-// cartão salvo (ambas com nota pelo Pagar.me) e cortesia.
+// NFS-e (NFE.io). Só admin. Balcão é manual. Vendas do Pagar.me (site, multas e
+// taxas) saem pela rotina /api/nfeio/automatico quando a chave está ligada; as
+// atrasadas, desde 01/11/2026, podem ser emitidas aqui. Lista: notas_fiscais_vendas.
 
 type Linha = {
   venda_id: string
@@ -29,7 +29,10 @@ type Linha = {
   numero_nota: string | null
   pdf_url: string | null
   mensagem_erro: string | null
+  origem: 'balcao' | 'site' | 'multa'
 }
+
+type Auto = { ativo: boolean; incluir_pix: boolean; desde: string | null; ultima_execucao: string | null; ultimo_resumo: any }
 
 type BlocoResumo = { qtd: number; valor: number }
 type Resumo = {
@@ -108,6 +111,11 @@ export default function NotasFiscaisPage() {
   const [filtroProduto, setFiltroProduto] = useState('todos')
   const [filtroCliente, setFiltroCliente] = useState('')
   const [filtroStatus, setFiltroStatus] = useState('todos')
+  const [filtroOrigem, setFiltroOrigem] = useState<'balcao' | 'pagarme' | 'todas'>('balcao')
+  const [auto, setAuto] = useState<Auto | null>(null)
+  const [salvandoAuto, setSalvandoAuto] = useState(false)
+  const [simulacao, setSimulacao] = useState<any>(null)
+  const [simulando, setSimulando] = useState(false)
 
   const [selecionadas, setSelecionadas] = useState<Set<string>>(new Set())
   const [modalEmitir, setModalEmitir] = useState(false)
@@ -141,6 +149,7 @@ export default function NotasFiscaisPage() {
   useEffect(() => {
     if (perfil?.role !== 'admin') return
     supabase.from('unidades').select('id, nome').eq('ativo', true).order('nome').then(({ data }) => setUnidades(data || []))
+    carregarAuto()
     chamarApi('/api/admin/nfeio/sincronizar', 'GET').then(r => { if (r.ok) setConfig(r.json) })
   }, [perfil])
 
@@ -152,6 +161,33 @@ export default function NotasFiscaisPage() {
   useEffect(() => {
     if (perfil?.role === 'admin' && dataInicio && dataFim) carregar()
   }, [perfil, dataInicio, dataFim, filtroUnidade])
+
+  async function carregarAuto() {
+    const { data } = await supabase.from('nfeio_auto_config')
+      .select('ativo, incluir_pix, desde, ultima_execucao, ultimo_resumo').eq('id', true).maybeSingle()
+    setAuto(data as Auto | null)
+  }
+
+  async function mudarAuto(campo: 'ativo' | 'incluir_pix', valor: boolean) {
+    const pergunta = campo === 'ativo'
+      ? (valor
+        ? 'Ligar a emissão automática?\n\nAs vendas do site e multas feitas a partir de agora terão nota emitida sozinha. As atrasadas não saem automaticamente.'
+        : 'Desligar a emissão automática?\n\nAs vendas feitas enquanto estiver desligada só terão nota pela lista.')
+      : (valor ? 'Incluir também as vendas do site pagas no PIX, a partir de agora?' : 'Parar de emitir nota das vendas do site pagas no PIX?')
+    if (!confirm(pergunta)) return
+    setSalvandoAuto(true)
+    const { data, error } = await supabase.from('nfeio_auto_config').update({ [campo]: valor }).eq('id', true).select('id')
+    if (error || !data?.length) alert('Não foi possível salvar: ' + (error?.message || 'sem permissão'))
+    await carregarAuto()
+    setSalvandoAuto(false)
+  }
+
+  async function simularAuto() {
+    setSimulando(true); setSimulacao(null)
+    const r = await chamarApi('/api/nfeio/automatico', 'GET')
+    setSimulacao(r.ok ? r.json : { error: r.json?.error || 'Falha ao simular' })
+    setSimulando(false)
+  }
 
   async function token() {
     const { data: { session } } = await supabase.auth.getSession()
@@ -209,12 +245,13 @@ export default function NotasFiscaisPage() {
   const filtradas = useMemo(() => {
     const busca = filtroCliente.trim().toLowerCase()
     return linhas.filter(l =>
+      (filtroOrigem === 'todas' || (filtroOrigem === 'balcao') === (l.origem === 'balcao')) &&
       (filtroForma === 'todas' || l.forma_pagamento === filtroForma) &&
       (filtroProduto === 'todos' || l.produto_nome === filtroProduto) &&
       (!busca || (l.cliente_nome || '').toLowerCase().includes(busca)) &&
       (filtroStatus === 'todos' || (filtroStatus === 'sem_nota' ? !l.nota_status : l.nota_status === filtroStatus))
     )
-  }, [linhas, filtroForma, filtroProduto, filtroCliente, filtroStatus])
+  }, [linhas, filtroForma, filtroProduto, filtroCliente, filtroStatus, filtroOrigem])
 
   const selecionaveisFiltro = filtradas.filter(selecionavel)
   const todasFiltroMarcadas = selecionaveisFiltro.length > 0 && selecionaveisFiltro.every(l => selecionadas.has(l.venda_id))
@@ -321,7 +358,7 @@ export default function NotasFiscaisPage() {
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div>
             <h1 className="text-lg font-semibold text-gray-900">Notas Fiscais</h1>
-            <p className="text-xs text-gray-400 mt-0.5">Emissão manual de NFS-e das vendas de balcão (NFE.io). Vendas do site e multas já recebem nota pelo Pagar.me.</p>
+            <p className="text-xs text-gray-400 mt-0.5">Balcão: emissão manual. Site e multas (Pagar.me): emissão automática.</p>
           </div>
           <div className="flex gap-2">
             <button onClick={atualizarStatus} disabled={sincronizando}
@@ -350,6 +387,63 @@ export default function NotasFiscaisPage() {
           </div>
         )}
 
+        {/* Emissão automática das vendas do Pagar.me */}
+        {auto && (
+          <div className="card mb-4">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <div>
+                <div className="text-sm font-semibold text-gray-900 flex items-center gap-2">
+                  Emissão automática · site e multas
+                  <span className={`text-xs px-2 py-0.5 rounded-full border ${auto.ativo ? 'text-green-700 bg-green-50 border-green-200' : 'text-gray-500 bg-gray-50 border-gray-200'}`}>
+                    {auto.ativo ? 'Ligada' : 'Desligada'}
+                  </span>
+                </div>
+                <div className="text-xs text-gray-400 mt-0.5">
+                  {auto.ativo && auto.desde ? `Vendas a partir de ${new Date(auto.desde).toLocaleString('pt-BR')}. ` : ''}
+                  {auto.ultima_execucao ? `Última rodada: ${new Date(auto.ultima_execucao).toLocaleString('pt-BR')}.` : 'Roda a cada 10 minutos quando ligada.'}
+                </div>
+                {auto.ativo && (auto.ultimo_resumo?.avisos?.length > 0 || auto.ultimo_resumo?.erros > 0) && (
+                  <div className="text-xs text-amber-700 mt-1">
+                    {auto.ultimo_resumo.erros > 0 ? `${auto.ultimo_resumo.erros} nota(s) com erro. ` : ''}{(auto.ultimo_resumo.avisos || []).join(' · ')}
+                  </div>
+                )}
+                <label className="text-xs text-gray-600 flex items-center gap-1.5 mt-2">
+                  <input type="checkbox" checked={auto.incluir_pix} disabled={salvandoAuto}
+                    onChange={e => mudarAuto('incluir_pix', e.target.checked)} />
+                  Incluir vendas do site pagas no PIX
+                </label>
+              </div>
+              <div className="flex gap-2">
+                <button onClick={simularAuto} disabled={simulando} className="btn border border-gray-200 text-gray-600 text-sm">
+                  {simulando ? 'Simulando...' : 'Simular'}
+                </button>
+                <button onClick={() => mudarAuto('ativo', !auto.ativo)} disabled={salvandoAuto}
+                  className={`btn text-sm ${auto.ativo ? 'border border-red-200 text-red-600' : 'bg-emerald-600 text-white hover:bg-emerald-700'}`}>
+                  {auto.ativo ? 'Desligar' : 'Ligar'}
+                </button>
+              </div>
+            </div>
+            {simulacao && (
+              <div className="mt-3 pt-3 border-t border-gray-100 text-sm">
+                {simulacao.error ? <span className="text-red-600">{simulacao.error}</span> : (
+                  <>
+                    <div className="text-gray-700">
+                      Simulação ({simulacao.ativo ? 'fila atual' : 'últimas 24 horas'}): <b>{simulacao.emitidas}</b> nota(s), <b>{formatarValor(simulacao.valor)}</b>
+                      {simulacao.puladas ? ` · ${simulacao.puladas} pulada(s)` : ''} · {simulacao.estornos_vistos} estorno(s) lido(s), {simulacao.canceladas} nota(s) a cancelar. Nada foi emitido.
+                    </div>
+                    {simulacao.avisos?.length > 0 && <div className="text-xs text-amber-700 mt-1">{simulacao.avisos.join(' · ')}</div>}
+                    <ul className="text-xs text-gray-500 mt-2 max-h-48 overflow-y-auto space-y-0.5">
+                      {(simulacao.detalhes || []).map((d: any, i: number) => (
+                        <li key={i}>{d.ok ? '✓' : '✗'} {d.cliente} · {formatarValor(d.valor)} · {labelForma(d.forma)}{d.motivo ? ` · ${d.motivo}` : ''}</li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Resumo do mês na NFE.io (todas as origens) */}
         <div className="card mb-4">
           <div className="flex items-center justify-between mb-3">
@@ -357,7 +451,7 @@ export default function NotasFiscaisPage() {
               <div className="text-sm font-semibold text-gray-900">
                 Notas na NFE.io · {mesResumo.split('-').reverse().join('/')}
               </div>
-              <div className="text-xs text-gray-400">Tudo que a empresa emitiu no mês: Pagar.me (site e multas) + balcão</div>
+              <div className="text-xs text-gray-400">Tudo que a empresa emitiu no mês: site e multas + balcão</div>
             </div>
             <button onClick={carregarResumo} disabled={carregandoResumo} className="text-gray-400 hover:text-gray-600" title="Recarregar">
               <RefreshCw size={14} className={carregandoResumo ? 'animate-spin' : ''}/>
@@ -373,7 +467,7 @@ export default function NotasFiscaisPage() {
               </div>
               <div>
                 <div className="text-lg font-semibold text-indigo-600">{resumoNfe.emitidas.pagarme.qtd}</div>
-                <div className="text-xs text-gray-500">pelo Pagar.me · {formatarValor(resumoNfe.emitidas.pagarme.valor)}</div>
+                <div className="text-xs text-gray-500">site e multas · {formatarValor(resumoNfe.emitidas.pagarme.valor)}</div>
               </div>
               <div>
                 <div className="text-lg font-semibold text-orange-600">{resumoNfe.emitidas.balcao.qtd}</div>
@@ -415,6 +509,15 @@ export default function NotasFiscaisPage() {
                 <input type="date" className="input text-sm" value={dataFim} onChange={e => setDataFim(e.target.value)} />
               </>
             )}
+          </div>
+        </div>
+
+        <div className="mb-3">
+          <div className="text-xs text-gray-400 mb-1">Origem da venda</div>
+          <div className="flex gap-2 flex-wrap">
+            {([['balcao', 'Balcão'], ['pagarme', 'Site e multas'], ['todas', 'Todas']] as const).map(([k, rotulo]) => (
+              <button key={k} onClick={() => { setFiltroOrigem(k); setSelecionadas(new Set()) }} className={botaoFiltro(filtroOrigem === k)}>{rotulo}</button>
+            ))}
           </div>
         </div>
 
@@ -488,7 +591,7 @@ export default function NotasFiscaisPage() {
                 <tr><td colSpan={9} className="p-6 text-center text-gray-400">Carregando...</td></tr>
               )}
               {!carregando && filtradas.length === 0 && (
-                <tr><td colSpan={9} className="p-6 text-center text-gray-400">Nenhuma venda de balcão neste filtro.</td></tr>
+                <tr><td colSpan={9} className="p-6 text-center text-gray-400">Nenhuma venda neste filtro.</td></tr>
               )}
               {!carregando && filtradas.map(l => {
                 const b = badgeNota(l.nota_status)

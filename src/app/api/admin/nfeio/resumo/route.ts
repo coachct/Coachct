@@ -1,8 +1,8 @@
 // src/app/api/admin/nfeio/resumo/route.ts
 //
 // GET ?mes=AAAA-MM — só admin. Resumo do mês direto da NFE.io, contando TODAS as
-// notas da empresa (as que o Pagar.me emite sozinho + as do balcão emitidas pela
-// tela). Balcão = invoice id que está em notas_fiscais; o resto é Pagar.me.
+// notas da empresa. Balcão = invoice id que está em notas_fiscais sem pedido do
+// Pagar.me; o resto é venda do Pagar.me (site, multas e taxas).
 // Só leitura: não emite nem altera nada.
 
 import { NextRequest, NextResponse } from 'next/server'
@@ -39,6 +39,7 @@ export async function GET(req: NextRequest) {
 
   const { data: nossas } = await supabase
     .from('notas_fiscais').select('nfeio_invoice_id').not('nfeio_invoice_id', 'is', null)
+    .is('pagarme_order_id', null).order('created_at', { ascending: false })
   const idsBalcao = new Set((nossas || []).map(n => n.nfeio_invoice_id))
 
   const emitidas = { total: novo(), pagarme: novo(), balcao: novo() }
