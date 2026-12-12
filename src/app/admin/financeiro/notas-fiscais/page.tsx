@@ -111,7 +111,7 @@ export default function NotasFiscaisPage() {
   const [filtroProduto, setFiltroProduto] = useState('todos')
   const [filtroCliente, setFiltroCliente] = useState('')
   const [filtroStatus, setFiltroStatus] = useState('todos')
-  const [filtroOrigem, setFiltroOrigem] = useState<'balcao' | 'pagarme' | 'todas'>('balcao')
+  const [filtroOrigem, setFiltroOrigem] = useState<'balcao' | 'pagarme' | 'todas'>('todas')
   const [auto, setAuto] = useState<Auto | null>(null)
   const [salvandoAuto, setSalvandoAuto] = useState(false)
   const [simulacao, setSimulacao] = useState<any>(null)
