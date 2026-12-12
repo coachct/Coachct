@@ -50,7 +50,7 @@ export async function GET(req: NextRequest) {
     if (igToken) {
       for (const igsid of faltam) {
         try {
-          const url = `https://graph.instagram.com/${V}/${igsid}?fields=name,username&access_token=${encodeURIComponent(igToken)}`
+          const url = `https://graph.facebook.com/${V}/${igsid}?fields=name,username&access_token=${encodeURIComponent(igToken)}`
           const resp = await fetch(url, { cache: 'no-store' })
           const data = await resp.json().catch(() => ({}))
           const nome = data?.name ?? null

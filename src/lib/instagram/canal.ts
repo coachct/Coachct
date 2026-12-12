@@ -36,7 +36,7 @@ export async function enviarTextoInstagram(igsid: string, texto: string): Promis
   let ultimoStatus: number | undefined
   for (let tentativa = 1; tentativa <= 3; tentativa++) {
     try {
-      const resp = await fetch(`https://graph.instagram.com/${GRAPH_VERSION}/${accountId}/messages`, {
+      const resp = await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${accountId}/messages`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: corpo,
