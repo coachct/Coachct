@@ -403,6 +403,24 @@ export function resgatarNoShow(mensagem: string, textoFinal: string, historico?:
   return COPY_NOSHOW
 }
 
+// RESGATE APP DO PARCEIRO (piso 100%): reserva feita DENTRO do app do Wellhub/TotalPass é domínio
+// deles — a gente NÃO tem autonomia pra gerenciar (alterar/cancelar/trocar). A regra 915/1667 manda
+// só INFORMAR isso e NÃO escalar. Mas o modelo ainda DEFLECTA pra equipe quando o cliente insiste
+// ("acabei de marcar e não tem opção de mudar" → "isso é com a nossa equipe, respondem em breve",
+// caso real Lara 12/12), criando falsa esperança de algo que a gente não gerencia. Rede: se o assunto
+// é RESERVA/TROCA/CANCELAMENTO feito pelo APP do parceiro E a resposta deflectou → troca pela regra.
+const RE_CTX_APP_PARCEIRO = /(total\s?pass|wellhub|gympass)[^.\n]{0,60}(reserv|agend|marc|troc|\bmud|alter|cancel|gerenc|vaga|hor[áa]rio)|(reserv|agend|marc|troc|\bmud|alter|cancel|gerenc)\w*[^.\n]{0,60}(total\s?pass|wellhub|gympass)/i
+const COPY_APP_PARCEIRO = (app: string) =>
+  `Essa reserva foi feita direto pelo app ${app === 'parceiro' ? 'do parceiro' : `do ${app}`}, então a gente não tem autonomia pra gerenciar — alterar ou cancelar é direto no app deles. 🙏 Fica a dica: na próxima, agendando pelo nosso site a gente consegue te ajudar melhor por aqui! 😊`
+export function resgatarAppParceiro(mensagem: string, textoFinal: string, historico?: Array<{ content?: string }>): string {
+  const txt = String(textoFinal || '')
+  if (!RE_DEFLEXAO_EQUIPE.test(txt)) return txt
+  const ctx = [String(mensagem || ''), ...(historico || []).slice(-6).map((t) => String(t?.content || '')), txt].join('\n')
+  if (!RE_CTX_APP_PARCEIRO.test(ctx)) return txt
+  const app = /total\s?pass/i.test(ctx) ? 'TotalPass' : /wellhub|gympass/i.test(ctx) ? 'Wellhub' : 'parceiro'
+  return COPY_APP_PARCEIRO(app)
+}
+
 // TRAVA DETERMINÍSTICA — NÃO CONCORDAR COM O PRINT DO CLIENTE (piso 100%, só em resposta com imagem).
 // O cliente manda um print da PRÓPRIA tela (app do parceiro, pagamento, reserva) e o modelo trata
 // o print como PROVA e CONFIRMA a versão dele: "pelo print dá pra ver que o check-in já aparece
@@ -2144,7 +2162,7 @@ ATENÇÃO (REGRA CRÍTICA): o print é o que o CLIENTE mostra — NÃO é prova 
     }
     const rev = await revisarResposta({ client, faqTxt, transcript, draft, escalou: false })
     const final = rev ? (rev.escalar ? FALLBACK_SEM_INFO : finaliza(rev.texto)) : finaliza(draft)
-    return { texto: resgatarNoShow(mensagem, resgatarHybrid(mensagem, final, historico), historico) }
+    return { texto: resgatarAppParceiro(mensagem, resgatarNoShow(mensagem, resgatarHybrid(mensagem, final, historico), historico), historico) }
   }
-  return { texto: resgatarNoShow(mensagem, resgatarHybrid(mensagem, FALLBACK_SEM_INFO, historico), historico) }
+  return { texto: resgatarAppParceiro(mensagem, resgatarNoShow(mensagem, resgatarHybrid(mensagem, FALLBACK_SEM_INFO, historico), historico), historico) }
 }
