@@ -3,6 +3,9 @@
 // Só LEITURA: mostra o valor atual de cada pessoa e o histórico de mudanças
 // (gravado por gatilho no banco desde 03/12/2026 — mudanças anteriores não
 // existem). Para alterar um valor, continua valendo a tela de cadastro.
+// Exceção (14/12/2026): o VT combinado (por dia ou por mês) é editado aqui, na
+// tabela rh_vale_transporte. Ele NÃO alimenta a folha, que segue com o VT
+// mensal do cadastro do funcionário.
 // Só Ricardo e Ju: a RLS do histórico só responde aos dois.
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
@@ -11,7 +14,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { createClient } from '@/lib/supabase'
 import { podeVerRH } from '@/lib/rh'
 import { carregarPessoas, fmtData, TIPO_LABEL, TIPO_COR, type Pessoa, type Tipo } from '@/lib/rh-pessoas'
-import { Wallet, ChevronDown, ChevronUp, ExternalLink } from 'lucide-react'
+import { Wallet, ChevronDown, ChevronUp, ExternalLink, Pencil } from 'lucide-react'
 
 const supabase = createClient()
 
@@ -25,6 +28,7 @@ type Hist = {
   valor_novo: number | null
   alterado_em: string
 }
+type Vt = { periodicidade: 'dia' | 'mes'; valor: number }
 type ValorAula = { coach_id: string; unidade_id: string; tipo_aula: string; valor_por_aula: number }
 
 const CAMPO_LABEL: Record<string, string> = {
@@ -32,7 +36,8 @@ const CAMPO_LABEL: Record<string, string> = {
   valor_hora: 'Valor por hora',
   valor_por_aula: 'Valor por aula',
   salario: 'Salário',
-  vale_transporte: 'Vale-transporte',
+  vale_transporte: 'Vale-transporte na folha',
+  vt_combinado: 'VT combinado',
   vale_alimentacao: 'Vale-alimentação',
 }
 
@@ -51,6 +56,10 @@ export default function RhRemuneracaoPage() {
   const [aulas, setAulas] = useState<ValorAula[]>([])
   const [unidades, setUnidades] = useState<Record<string, string>>({})
   const [hist, setHist] = useState<Hist[]>([])
+  const [vts, setVts] = useState<Record<string, Vt>>({})
+  const [editVt, setEditVt] = useState<{ pessoa: Pessoa; valor: string; periodicidade: 'dia' | 'mes' } | null>(null)
+  const [salvandoVt, setSalvandoVt] = useState(false)
+  const [erroVt, setErroVt] = useState<string | null>(null)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState<string | null>(null)
 
@@ -61,7 +70,7 @@ export default function RhRemuneracaoPage() {
   async function carregar() {
     setCarregando(true)
     setErro(null)
-    const [r, co, fu, cv, un, hi] = await Promise.all([
+    const [r, co, fu, cv, un, hi, vt] = await Promise.all([
       carregarPessoas(supabase),
       supabase.from('coaches').select('id, salario_fixo, valor_hora'),
       supabase.from('funcionarios').select('id, salario, vale_transporte, vale_alimentacao'),
@@ -70,8 +79,9 @@ export default function RhRemuneracaoPage() {
       supabase.from('rh_remuneracao_historico')
         .select('id, base, pessoa_id, campo, detalhe, valor_anterior, valor_novo, alterado_em')
         .order('alterado_em', { ascending: false }).limit(1000),
+      supabase.from('rh_vale_transporte').select('base, pessoa_id, periodicidade, valor'),
     ])
-    if (r.erro || co.error || fu.error || cv.error || un.error || hi.error) {
+    if (r.erro || co.error || fu.error || cv.error || un.error || hi.error || vt.error) {
       setErro('Não foi possível carregar.')
       setCarregando(false)
       return
@@ -88,6 +98,9 @@ export default function RhRemuneracaoPage() {
     setAulas((cv.data || []) as ValorAula[])
     setUnidades(u)
     setHist((hi.data || []) as Hist[])
+    const mvt: Record<string, Vt> = {}
+    for (const x of vt.data || []) mvt[`${x.base}:${x.pessoa_id}`] = { periodicidade: x.periodicidade, valor: Number(x.valor) }
+    setVts(mvt)
     setCarregando(false)
   }
 
@@ -100,6 +113,40 @@ export default function RhRemuneracaoPage() {
     carregar()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authLoading, liberado])
+
+  function abrirVt(p: Pessoa) {
+    const atual = vts[`${p.base}:${p.id}`]
+    setErroVt(null)
+    setEditVt({
+      pessoa: p,
+      valor: atual ? atual.valor.toFixed(2).replace('.', ',') : '',
+      periodicidade: atual?.periodicidade || 'dia',
+    })
+  }
+
+  async function salvarVt() {
+    if (!editVt) return
+    const { pessoa, periodicidade } = editVt
+    const txt = editVt.valor.trim()
+    const n = txt ? Number(txt.includes(',') ? txt.replace(/\./g, '').replace(',', '.') : txt) : 0
+    if (!Number.isFinite(n) || n < 0) { setErroVt('Valor inválido.'); return }
+    setSalvandoVt(true)
+    setErroVt(null)
+    // Vazio ou zero = sem VT: remove o registro.
+    const { error } = n === 0
+      ? await supabase.from('rh_vale_transporte').delete().eq('base', pessoa.base).eq('pessoa_id', pessoa.id)
+      : await supabase.from('rh_vale_transporte').upsert(
+          {
+            base: pessoa.base, pessoa_id: pessoa.id, periodicidade, valor: n,
+            atualizado_por: user?.id ?? null, atualizado_em: new Date().toISOString(),
+          },
+          { onConflict: 'base,pessoa_id' },
+        )
+    setSalvandoVt(false)
+    if (error) { setErroVt('Não consegui salvar.'); return }
+    setEditVt(null)
+    await carregar()
+  }
 
   const filtradas = useMemo(() => {
     return pessoas.filter((p) => {
@@ -191,7 +238,14 @@ export default function RhRemuneracaoPage() {
                           </td>
                           <td className="px-4 py-3 text-right text-gray-900">{brl(coach ? v.salario_fixo : v.salario)}</td>
                           <td className="px-4 py-3 text-right text-gray-700">{coach ? brl(v.valor_hora) : '—'}</td>
-                          <td className="px-4 py-3 text-right text-gray-700">{coach ? '—' : brl(v.vale_transporte)}</td>
+                          <td className="px-4 py-3 text-right text-gray-700">
+                            <button onClick={() => abrirVt(p)} title="Editar VT"
+                              className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-1.5 py-1 hover:bg-gray-100">
+                              {vts[k(p)] ? `${brl(vts[k(p)].valor)}/${vts[k(p)].periodicidade === 'dia' ? 'dia' : 'mês'}` : '—'}
+                              <Pencil size={12} className="text-gray-400" />
+                            </button>
+                            {!coach && <div className="whitespace-nowrap px-1.5 text-xs text-gray-400">na folha: {brl(v.vale_transporte)}</div>}
+                          </td>
                           <td className="px-4 py-3 text-right text-gray-700">{coach ? '—' : brl(v.vale_alimentacao)}</td>
                           <td className="px-4 py-3 text-right">
                             <button onClick={() => setAberta(exp ? null : p.chave)}
@@ -252,6 +306,47 @@ export default function RhRemuneracaoPage() {
           )}
         </div>
       </div>
+
+      {editVt && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+            <h2 className="text-lg font-bold text-gray-900">Vale-transporte</h2>
+            <p className="mt-1 text-sm text-gray-500">{editVt.pessoa.nome}</p>
+            <div className="mt-4 flex gap-2">
+              <input
+                autoFocus
+                inputMode="decimal"
+                value={editVt.valor}
+                onChange={(e) => setEditVt({ ...editVt, valor: e.target.value })}
+                placeholder="0,00"
+                aria-label="Valor do VT"
+                className={`${selectCls} w-full`}
+              />
+              <select
+                value={editVt.periodicidade}
+                onChange={(e) => setEditVt({ ...editVt, periodicidade: e.target.value as 'dia' | 'mes' })}
+                aria-label="Por dia ou por mês"
+                className={selectCls}
+              >
+                <option value="dia">por dia</option>
+                <option value="mes">por mês</option>
+              </select>
+            </div>
+            <p className="mt-2 text-xs text-gray-400">Deixe vazio se não recebe VT. Não altera a folha.</p>
+            {erroVt && <p className="mt-2 text-sm text-red-600">{erroVt}</p>}
+            <div className="mt-5 flex justify-end gap-2">
+              <button onClick={() => setEditVt(null)} disabled={salvandoVt}
+                className="rounded-xl border border-gray-200 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">
+                Cancelar
+              </button>
+              <button onClick={salvarVt} disabled={salvandoVt}
+                className="rounded-xl bg-[#ff2d9b] px-4 py-2 text-sm font-semibold text-white hover:bg-[#e0277f] disabled:opacity-60">
+                {salvandoVt ? 'Salvando…' : 'Salvar'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
