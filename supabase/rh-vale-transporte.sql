@@ -1,6 +1,6 @@
 -- Vale-transporte combinado com cada pessoa, por dia ou por mês (14/12/2026).
 -- Fica fora de coaches/funcionarios porque coaches é legível por qualquer login.
--- NÃO alimenta a folha: ela continua usando funcionarios.vale_transporte (mensal).
+-- A folha dos funcionarios usa este valor (dias x valor) quando gerada por Ricardo ou Ju.
 create table if not exists public.rh_vale_transporte (
   base text not null check (base in ('coaches', 'funcionarios')),
   pessoa_id uuid not null,

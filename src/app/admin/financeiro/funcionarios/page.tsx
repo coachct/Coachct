@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import { useAuth } from '@/hooks/useAuth'
+import { podeVerRH } from '@/lib/rh'
 import {
   Users,
   CalendarPlus,
@@ -36,6 +37,13 @@ type Funcionario = {
   data_admissao: string | null
   ativo: boolean
 }
+
+// VT combinado em RH › Remuneração (rh_vale_transporte, só Ricardo e Ju leem).
+// dia = valor por dia × dias informados ao gerar; mes = ajuda de custo, valor máximo do mês.
+// Sem registro, ou em outro login, vale o VT mensal do cadastro.
+type Vt = { periodicidade: 'dia' | 'mes'; valor: number }
+type Rev = { salario: string; vt: string; va: string; dias: string }
+const REV_VAZIA: Rev = { salario: '', vt: '', va: '', dias: '' }
 
 type Apontamento = {
   id: string
@@ -147,7 +155,21 @@ export default function FuncionariosPage() {
 
   // ---- modal revisão (quando há apontamentos) ----
   const [revisaoAberta, setRevisaoAberta] = useState(false)
-  const [revisao, setRevisao] = useState<Record<string, { salario: string; vt: string; va: string }>>({})
+  const [revisao, setRevisao] = useState<Record<string, Rev>>({})
+  const [revErro, setRevErro] = useState<string | null>(null)
+  const [vts, setVts] = useState<Record<string, Vt>>({})
+  const ehRH = podeVerRH(user?.id)
+
+  // null = falhou (quem chama decide); fora do RH devolve vazio e tudo segue pelo cadastro.
+  async function buscarVts(): Promise<Record<string, Vt> | null> {
+    if (!ehRH) return {}
+    const { data, error } = await supabase.from('rh_vale_transporte')
+      .select('pessoa_id, periodicidade, valor').eq('base', 'funcionarios')
+    if (error) return null
+    const mapa: Record<string, Vt> = {}
+    for (const x of data || []) mapa[x.pessoa_id] = { periodicidade: x.periodicidade, valor: Number(x.valor) }
+    return mapa
+  }
 
   async function carregar() {
     setCarregando(true)
@@ -168,6 +190,7 @@ export default function FuncionariosPage() {
     setFuncionarios((resFunc.data as Funcionario[]) || [])
     setCategorias((resCat.data as Categoria[]) || [])
     setUnidades((resUni.data as Unidade[]) || [])
+    setVts((await buscarVts()) || {})
     setCarregando(false)
   }
 
@@ -185,7 +208,7 @@ export default function FuncionariosPage() {
   useEffect(() => {
     if (!authLoading) carregar()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading])
+  }, [authLoading, ehRH])
 
   useEffect(() => {
     if (!authLoading) carregarApontamentos()
@@ -312,27 +335,69 @@ export default function FuncionariosPage() {
   }
 
   // ---------------- Gerar folha ----------------
-  function onGerarFolha() {
-    setGMsg(null); setGErro(false)
+  async function onGerarFolha() {
+    setGMsg(null); setGErro(false); setRevErro(null)
     if (ativosCount === 0) { setGErro(true); setGMsg('Nenhum funcionário ativo.'); return }
+    let alvo = ativos
+    let mapaVt: Record<string, Vt> = {}
+    if (ehRH) {
+      setGGerando(true)
+      const [novos, ex] = await Promise.all([
+        buscarVts(),
+        supabase.from('despesas').select('funcionario_id')
+          .eq('competencia', competenciaStr(gAno, gMes)).eq('origem', 'folha').is('excluido_em', null)
+          .in('funcionario_id', ativos.map((f) => f.id)),
+      ])
+      setGGerando(false)
+      if (!novos || ex.error) { setGErro(true); setGMsg('Não consegui carregar o VT da equipe. Tente novamente.'); return }
+      mapaVt = novos
+      setVts(novos)
+      const ja = new Set((ex.data || []).map((x: any) => x.funcionario_id))
+      alvo = ativos.filter((f) => !ja.has(f.id))
+      if (alvo.length === 0) { gerarFolha(null); return } // só mostra "nada novo"
+    }
     const temApont = ativos.some((f) => (apontPorFunc[f.id] || []).length > 0)
-    if (temApont) {
-      const init: Record<string, { salario: string; vt: string; va: string }> = {}
-      for (const f of ativos) {
+    if (temApont || alvo.some((f) => mapaVt[f.id])) {
+      const init: Record<string, Rev> = {}
+      for (const f of alvo) {
+        const c = mapaVt[f.id]
         init[f.id] = {
           salario: valorStr(Number(f.salario)),
-          vt: valorStr(Number(f.vale_transporte)),
+          vt: c?.periodicidade === 'dia' ? '' : valorStr(c ? c.valor : Number(f.vale_transporte)),
+          dias: '',
           va: valorStr(Number(f.vale_alimentacao)),
         }
       }
       setRevisao(init)
+      setRevErro(null)
       setRevisaoAberta(true)
     } else {
       gerarFolha(null)
     }
   }
 
-  async function gerarFolha(overrides: Record<string, { salario: string; vt: string; va: string }> | null) {
+  function vtRevisao(f: Funcionario, ov: Rev): number {
+    const c = vts[f.id]
+    if (c?.periodicidade !== 'dia') return parseValor(ov.vt)
+    return Math.round((parseInt(ov.dias, 10) || 0) * c.valor * 100) / 100
+  }
+
+  function confirmarRevisao() {
+    for (const f of emRevisao) {
+      const c = vts[f.id]
+      const ov = revisao[f.id]
+      if (c?.periodicidade === 'dia' && (!/^\d{1,2}$/.test(ov.dias.trim()) || Number(ov.dias) > 31)) {
+        setRevErro(`Informe os dias de VT de ${f.nome} (0 a 31).`); return
+      }
+      if (c?.periodicidade === 'mes' && parseValor(ov.vt) > c.valor) {
+        setRevErro(`A ajuda de custo de ${f.nome} é de no máximo ${fmtBRL(c.valor)}.`); return
+      }
+    }
+    setRevErro(null)
+    gerarFolha(revisao)
+  }
+
+  async function gerarFolha(overrides: Record<string, Rev> | null) {
     setGGerando(true); setGMsg(null); setGErro(false)
 
     const compFirst = competenciaStr(gAno, gMes)
@@ -370,7 +435,9 @@ export default function FuncionariosPage() {
     for (const f of aGerar) {
       const ov = overrides?.[f.id]
       const salBase = ov ? parseValor(ov.salario) : Number(f.salario)
-      const vt = ov ? parseValor(ov.vt) : Number(f.vale_transporte)
+      const vt = ov ? vtRevisao(f, ov) : Number(f.vale_transporte)
+      const vtObs = ov && vts[f.id]?.periodicidade === 'dia'
+        ? `${Number(ov.dias)} dias × ${fmtBRL(vts[f.id].valor)}` : null
       const va = ov ? parseValor(ov.va) : Number(f.vale_alimentacao)
       const salFinal = salBase + somaApont(f.id) // apontamentos (+/−) entram na linha de salário
 
@@ -386,7 +453,7 @@ export default function FuncionariosPage() {
       if (salFinal !== 0)
         linhas.push({ ...base, categoria_id: catSal, descricao: `Salário — ${f.nome}`, valor: salFinal })
       if (vt > 0)
-        linhas.push({ ...base, categoria_id: catVT, descricao: `Vale Transporte — ${f.nome}`, valor: vt })
+        linhas.push({ ...base, categoria_id: catVT, descricao: `Vale Transporte — ${f.nome}`, valor: vt, observacao: vtObs })
       if (va > 0)
         linhas.push({ ...base, categoria_id: catVA, descricao: `Vale Alimentação — ${f.nome}`, valor: va })
     }
@@ -407,13 +474,41 @@ export default function FuncionariosPage() {
 
   // total devido por funcionário (base + apontamentos), pra facilitar o lançamento no banco
   function totalFunc(f: Funcionario): number {
-    return Number(f.salario) + Number(f.vale_transporte) + Number(f.vale_alimentacao) + somaApont(f.id)
+    const c = vts[f.id]
+    const vt = !c ? Number(f.vale_transporte) : c.periodicidade === 'mes' ? c.valor : 0 // por dia: só na geração
+    return Number(f.salario) + vt + Number(f.vale_alimentacao) + somaApont(f.id)
+  }
+
+  function vtLista(f: Funcionario): string {
+    const c = vts[f.id]
+    if (!c) return fmtBRL(Number(f.vale_transporte))
+    return c.periodicidade === 'dia' ? `${fmtBRL(c.valor)}/dia` : fmtBRL(c.valor)
+  }
+
+  const emRevisao = ativos.filter((f) => revisao[f.id])
+  const mesVt = MESES[gMes % 12].toLowerCase() // VT é pago adiantado: vale para o mês do pagamento
+
+  function campoVt(f: Funcionario, ov: Rev, cls: string) {
+    const c = vts[f.id]
+    const dia = c?.periodicidade === 'dia'
+    const set = (v: string) => setRevisao((p) => ({ ...p, [f.id]: { ...ov, [dia ? 'dias' : 'vt']: v } }))
+    return (
+      <>
+        <input value={dia ? ov.dias : ov.vt} onChange={(e) => set(e.target.value)} placeholder={dia ? 'dias' : ''}
+          aria-label={`${dia ? 'Dias de VT' : 'VT'} de ${f.nome}`} inputMode={dia ? 'numeric' : 'decimal'} className={cls} />
+        {c && (
+          <div className="mt-0.5 whitespace-nowrap text-[11px] text-gray-400">
+            {dia ? `× ${fmtBRL(c.valor)} = ${fmtBRL(vtRevisao(f, ov))}` : `máx. ${fmtBRL(c.valor)}`}
+          </div>
+        )}
+      </>
+    )
   }
 
   function totalRevisao(f: Funcionario): number {
     const ov = revisao[f.id]
     if (!ov) return totalFunc(f)
-    return parseValor(ov.salario) + parseValor(ov.vt) + parseValor(ov.va) + somaApont(f.id)
+    return parseValor(ov.salario) + vtRevisao(f, ov) + parseValor(ov.va) + somaApont(f.id)
   }
 
   const inputCls =
@@ -484,7 +579,7 @@ export default function FuncionariosPage() {
           </div>
           <p className="mt-3 text-xs text-gray-400">
             Pagamento no dia <strong>05 de {MESES[gMes % 12]}/{gMes === 12 ? gAno + 1 : gAno}</strong>. Se houver
-            apontamentos na competência, os valores abrem para edição antes de gerar. Não duplica o que já foi gerado.
+            {ehRH ? ' VT por dia ou ' : ' '}apontamentos na competência, os valores abrem para edição antes de gerar. Não duplica o que já foi gerado.
           </p>
         </div>
 
@@ -519,7 +614,7 @@ export default function FuncionariosPage() {
                     </div>
                     <div className="mt-1 text-xs text-gray-500">{nomeUnidade(f.unidade_id)}</div>
                     <div className="mt-1 text-xs text-gray-500">
-                      Salário {fmtBRL(Number(f.salario))} · VT {fmtBRL(Number(f.vale_transporte))} · VA{' '}
+                      Salário {fmtBRL(Number(f.salario))} · VT {vtLista(f)} · VA{' '}
                       {fmtBRL(Number(f.vale_alimentacao))}
                     </div>
                     <div className="mt-2.5 grid grid-cols-2 gap-2">
@@ -576,9 +671,12 @@ export default function FuncionariosPage() {
                         </td>
                         <td className="px-4 py-3 text-gray-600">{nomeUnidade(f.unidade_id)}</td>
                         <td className="px-4 py-3 text-right text-gray-700">{fmtBRL(Number(f.salario))}</td>
-                        <td className="px-4 py-3 text-right text-gray-700">{fmtBRL(Number(f.vale_transporte))}</td>
+                        <td className="px-4 py-3 text-right text-gray-700">{vtLista(f)}</td>
                         <td className="px-4 py-3 text-right text-gray-700">{fmtBRL(Number(f.vale_alimentacao))}</td>
-                        <td className="px-4 py-3 text-right font-semibold text-gray-900">{fmtBRL(totalFunc(f))}</td>
+                        <td className="px-4 py-3 text-right font-semibold text-gray-900">
+                          {fmtBRL(totalFunc(f))}
+                          {vts[f.id]?.periodicidade === 'dia' && <div className="text-xs font-normal text-gray-400">+ VT dos dias</div>}
+                        </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center justify-end gap-1">
                             <button onClick={() => abrirApont(f)} title="Apontamentos do mês"
@@ -641,6 +739,9 @@ export default function FuncionariosPage() {
                 <div>
                   <label className={labelCls}>Vale Transporte</label>
                   <input value={mVT} onChange={(e) => setMVT(e.target.value)} className={inputCls} placeholder="0,00" inputMode="decimal" />
+                  {editando && vts[editando.id] && (
+                    <p className="mt-1 text-xs text-gray-400">Ao gerar a folha, você usa o VT de RH › Remuneração: {vtLista(editando)}.</p>
+                  )}
                 </div>
                 <div>
                   <label className={labelCls}>Vale Alimentação</label>
@@ -763,13 +864,14 @@ export default function FuncionariosPage() {
               <button onClick={() => setRevisaoAberta(false)} className="text-gray-400 hover:text-gray-700"><X size={20} /></button>
             </div>
             <p className="mb-4 text-sm text-gray-500">
-              Há apontamentos neste mês. Confira/edite os valores base — os apontamentos entram na linha de salário. Pagamento em {fmtData(vencFolhaStr(gAno, gMes))}.
+              {emRevisao.some((f) => vts[f.id]?.periodicidade === 'dia') && <>Informe os <strong>dias de VT de {mesVt}</strong>. </>}
+              Confira/edite os valores base — os apontamentos entram na linha de salário. Pagamento em {fmtData(vencFolhaStr(gAno, gMes))}.
             </p>
 
             {/* Celular: um bloco por funcionário com os campos empilhados. A tabela aparece a partir de md. */}
             <div className="divide-y divide-gray-100 md:hidden">
-              {ativos.map((f) => {
-                const ov = revisao[f.id] || { salario: '', vt: '', va: '' }
+              {emRevisao.map((f) => {
+                const ov = revisao[f.id] || REV_VAZIA
                 const ap = somaApont(f.id)
                 return (
                   <div key={f.id} className="py-3">
@@ -788,8 +890,7 @@ export default function FuncionariosPage() {
                       </div>
                       <div>
                         <label className={labelCls}>VT</label>
-                        <input value={ov.vt} onChange={(e) => setRevisao((p) => ({ ...p, [f.id]: { ...ov, vt: e.target.value } }))}
-                          className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-base outline-none focus:border-[#ff2d9b]" inputMode="decimal" />
+                        {campoVt(f, ov, 'w-full rounded-lg border border-gray-200 px-2 py-1.5 text-base outline-none focus:border-[#ff2d9b]')}
                       </div>
                       <div>
                         <label className={labelCls}>VA</label>
@@ -821,8 +922,8 @@ export default function FuncionariosPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {ativos.map((f) => {
-                    const ov = revisao[f.id] || { salario: '', vt: '', va: '' }
+                  {emRevisao.map((f) => {
+                    const ov = revisao[f.id] || REV_VAZIA
                     const ap = somaApont(f.id)
                     return (
                       <tr key={f.id} className="border-b border-gray-50">
@@ -835,8 +936,7 @@ export default function FuncionariosPage() {
                             className="w-24 rounded-lg border border-gray-200 px-2 py-1.5 text-sm outline-none focus:border-[#ff2d9b]" inputMode="decimal" />
                         </td>
                         <td className="px-2 py-2">
-                          <input value={ov.vt} onChange={(e) => setRevisao((p) => ({ ...p, [f.id]: { ...ov, vt: e.target.value } }))}
-                            className="w-20 rounded-lg border border-gray-200 px-2 py-1.5 text-sm outline-none focus:border-[#ff2d9b]" inputMode="decimal" />
+                          {campoVt(f, ov, 'w-20 rounded-lg border border-gray-200 px-2 py-1.5 text-sm outline-none focus:border-[#ff2d9b]')}
                         </td>
                         <td className="px-2 py-2">
                           <input value={ov.va} onChange={(e) => setRevisao((p) => ({ ...p, [f.id]: { ...ov, va: e.target.value } }))}
@@ -853,11 +953,12 @@ export default function FuncionariosPage() {
               </table>
             </div>
 
+            {revErro && <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{revErro}</div>}
             <div className="mt-5 flex justify-end gap-2">
               <button onClick={() => setRevisaoAberta(false)} className="rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-600 hover:bg-gray-50">
                 Cancelar
               </button>
-              <button onClick={() => gerarFolha(revisao)} disabled={gGerando}
+              <button onClick={confirmarRevisao} disabled={gGerando}
                 className="inline-flex items-center gap-2 rounded-xl bg-[#ff2d9b] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#e0277f] disabled:opacity-60">
                 {gGerando && <Loader2 size={16} className="animate-spin" />}
                 Confirmar e gerar folha

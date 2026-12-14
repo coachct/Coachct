@@ -5,8 +5,8 @@
 // existem). Para alterar um valor, continua valendo a tela de cadastro.
 // Exceção (14/12/2026): o VT combinado (por dia ou por mês) é editado aqui, na
 // tabela rh_vale_transporte. Por dia = VT por dia trabalhado; por mês = ajuda
-// de custo, em que o valor é o máximo do mês. Ele NÃO alimenta a folha, que segue com o VT
-// mensal do cadastro do funcionário.
+// de custo, em que o valor é o máximo do mês. A folha dos funcionários usa este valor quando
+// gerada pelo Ricardo ou pela Ju (dias × valor); o pagamento de coach não usa.
 // Só Ricardo e Ju: a RLS do histórico só responde aos dois.
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
@@ -37,7 +37,7 @@ const CAMPO_LABEL: Record<string, string> = {
   valor_hora: 'Valor por hora',
   valor_por_aula: 'Valor por aula',
   salario: 'Salário',
-  vale_transporte: 'Vale-transporte na folha',
+  vale_transporte: 'Vale-transporte no cadastro',
   vt_combinado: 'VT / ajuda de custo',
   vale_alimentacao: 'Vale-alimentação',
 }
@@ -248,7 +248,7 @@ export default function RhRemuneracaoPage() {
                             {vts[k(p)]?.periodicidade === 'mes' && (
                               <div className="whitespace-nowrap px-1.5 text-xs text-gray-400">ajuda de custo (máx.)</div>
                             )}
-                            {!coach && <div className="whitespace-nowrap px-1.5 text-xs text-gray-400">na folha: {brl(v.vale_transporte)}</div>}
+                            {!coach && <div className="whitespace-nowrap px-1.5 text-xs text-gray-400">no cadastro: {brl(v.vale_transporte)}</div>}
                           </td>
                           <td className="px-4 py-3 text-right text-gray-700">{coach ? '—' : brl(v.vale_alimentacao)}</td>
                           <td className="px-4 py-3 text-right">
@@ -336,7 +336,7 @@ export default function RhRemuneracaoPage() {
                 <option value="mes">Ajuda de custo por mês</option>
               </select>
             </div>
-            <p className="mt-2 text-xs text-gray-400">Na ajuda de custo, o valor é o máximo do mês. Deixe vazio se não recebe. Não altera a folha.</p>
+            <p className="mt-2 text-xs text-gray-400">Na ajuda de custo, o valor é o máximo do mês. Deixe vazio se não recebe. Vale para a folha que você gerar; o pagamento de coach não muda.</p>
             {erroVt && <p className="mt-2 text-sm text-red-600">{erroVt}</p>}
             <div className="mt-5 flex justify-end gap-2">
               <button onClick={() => setEditVt(null)} disabled={salvandoVt}
