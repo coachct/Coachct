@@ -20,7 +20,7 @@ import { avisoPinheirosEncerradaBot, semPinheirosAtiva, respostaPinheirosEncerra
 import { hojeSP } from '@/lib/tempo'
 // Mesmas travas determinísticas do WhatsApp (piso de 100%): o Instagram era um cérebro
 // separado SEM nenhuma trava, então lamento/concordância/promessa vazavam. Aplicadas na saída.
-import { semLamentacao, semCanalExterno, semJanelaInventada, semAdmitirCulpaCancel, semPrazoRelogioCancel, semRestricaoGoldClub, semValidacaoRetroativa, resgatarHybrid, semEsquecerHybrid, semInventarVerificacao, semTransferirCredito, semNegarUnidadeNossa, resgatarNoShow, resgatarAppParceiro, semPresencaAutomatica } from '@/lib/whatsapp/agente'
+import { logUsoIA, semLamentacao, semCanalExterno, semJanelaInventada, semAdmitirCulpaCancel, semPrazoRelogioCancel, semRestricaoGoldClub, semValidacaoRetroativa, resgatarHybrid, semEsquecerHybrid, semInventarVerificacao, semTransferirCredito, semNegarUnidadeNossa, resgatarNoShow, resgatarAppParceiro, semPresencaAutomatica } from '@/lib/whatsapp/agente'
 import { diasHybridPrompt } from '@/lib/hibrido'
 
 const MODELO = 'claude-sonnet-4-6'
@@ -230,10 +230,13 @@ export async function responderInstagram(params: {
       // Raciocínio LIGADO (igual aos agentes do WhatsApp): antes de responder, pensa
       // "isso está na base? é conta (→ WhatsApp) ou info geral?" — reduz invenção.
       thinking: { type: 'enabled', budget_tokens: 1200 },
-      system: systemPrompt(ctx),
+      // Cacheado: o texto só muda 1x por dia (data) ou quando a base é editada. Sem isso, cada
+      // mensagem pagava o prompt inteiro no preço cheio.
+      system: [{ type: 'text', text: systemPrompt(ctx), cache_control: { type: 'ephemeral' } }],
       tools: TOOLS,
       messages,
     })
+    logUsoIA('instagram', MODELO, resposta.usage)
 
     if (resposta.stop_reason === 'tool_use') {
       messages.push({ role: 'assistant', content: resposta.content })

@@ -67,6 +67,19 @@ const REVISOR_ATIVO = process.env.WHATSAPP_REVISOR_ATIVO !== '0'
 // já guia). Configurável por env. Economia grande vs. rodar Sonnet+thinking a cada resposta.
 const MODELO_REVISOR = process.env.WHATSAPP_REVISOR_MODELO || 'claude-haiku-4-5-20251001'
 
+// Cache de 1 HORA (o padrão é 5 min): em 30 dias, 383 de 1.101 respostas vieram mais de 5 min
+// depois da anterior e pagavam o prompt inteiro de novo; com 1h caem para ~150. Gravar custa
+// 2x (contra 1,25x), mas sai mais barato nesse volume. Não muda nada no texto do bot.
+const CACHE_1H = { type: 'ephemeral', ttl: '1h' } as const
+
+/** Loga o consumo de tokens de cada chamada, pra medir o gasto real por bot. */
+export function logUsoIA(origem: string, modelo: string, u: Anthropic.Usage): void {
+  console.log('[uso-ia]', JSON.stringify({
+    origem, modelo, entrada: u.input_tokens, cache_gravado: u.cache_creation_input_tokens ?? 0,
+    cache_lido: u.cache_read_input_tokens ?? 0, saida: u.output_tokens,
+  }))
+}
+
 // GATE do revisor: não gastar uma chamada revisando "Bom treino! 💪" / "De nada 😊".
 // Revisa SEMPRE quando: transferiu, a resposta é longa (substantiva), ou toca em
 // algum tema de risco (vaga, fila, multa, cancelamento, promessa, plano, prazo...).
@@ -722,9 +735,10 @@ Esse rascunho está TRANSFERINDO o atendimento pra equipe? ${escalou ? 'SIM' : '
       // e o texto truncado ("...propostas bem diferentes:") ia pro cliente. (Incidente 13/11.)
       max_tokens: 2000,
       // Sem thinking (o checklist já guia) + base cacheada = revisor barato.
-      system: [{ type: 'text', text: revisorSystem(faqTxt), cache_control: { type: 'ephemeral' } }],
+      system: [{ type: 'text', text: revisorSystem(faqTxt), cache_control: CACHE_1H }],
       messages: [{ role: 'user', content: userMsg }],
     })
+    logUsoIA('whatsapp-revisor', MODELO_REVISOR, r.usage)
     // Se MESMO ASSIM o revisor truncou (resposta gigante), NÃO envie o corte: fail-open,
     // mantém o rascunho original completo (que já passou pelas travas determinísticas).
     if (r.stop_reason === 'max_tokens') return null
@@ -2082,7 +2096,7 @@ ATENÇÃO (REGRA CRÍTICA): o print é o que o CLIENTE mostra — NÃO é prova 
     : ''
 
   const system: Anthropic.TextBlockParam[] = [
-    { type: 'text', text: estatico, cache_control: { type: 'ephemeral' } },
+    { type: 'text', text: estatico, cache_control: CACHE_1H },
     { type: 'text', text: dinamico + avisoBlackNovemberBot() + avisoPinheirosEncerradaBot() + guiaImagem },
   ]
 
@@ -2129,6 +2143,7 @@ ATENÇÃO (REGRA CRÍTICA): o print é o que o CLIENTE mostra — NÃO é prova 
       tools: TOOLS_INFO,
       messages,
     })
+    logUsoIA('whatsapp', MODELO, resposta.usage)
 
     if (resposta.stop_reason === 'tool_use') {
       messages.push({ role: 'assistant', content: resposta.content })
