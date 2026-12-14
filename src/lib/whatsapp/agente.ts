@@ -421,6 +421,33 @@ export function resgatarAppParceiro(mensagem: string, textoFinal: string, histor
   return COPY_APP_PARCEIRO(app)
 }
 
+// TRAVA DETERMINÍSTICA — PRESENÇA NÃO É AUTOMÁTICA no Wellhub/TotalPass (piso 100%). O modelo INVENTA
+// que "o check-in não é necessário / a presença é registrada automaticamente / você está coberto" —
+// isso é regra EXCLUSIVA do ClassPass (lá o Studio marca a presença). No Wellhub/TotalPass o check-in
+// é SEMPRE obrigatório, DENTRO do horário da aula; sem ele conta falta (caso real Victoria 14/12: o bot
+// disse "você está coberto" e ela tinha esquecido o check-in → ia tomar falta). Rede: se a resposta
+// AFIRMA presença automática / check-in dispensável E o contexto do CLIENTE é Wellhub/TotalPass (não
+// ClassPass) → remove a(s) frase(s) falsa(s); se sobrar pouco, troca pela regra correta.
+const RE_PRESENCA_AUTOMATICA = /presen[çc]a(?:(?!n[ãa]o)[^.\n]){0,30}autom[áa]tic|autom[áa]tic(?:(?!n[ãa]o)[^.\n]){0,30}presen[çc]a|check.?in[^.\n]{0,25}n[ãa]o\s+(?:é\s+|eh\s+)?(?:necess|precis)|n[ãa]o\s+(?:é\s+|eh\s+)?(?:necess[áa]ri\w*|precisa)[^.\n]{0,25}check.?in|n[ãa]o\s+precisa\s+(?:se\s+preocupar|fazer\s+nada)|est[áa]\s+cobert[oa]/i
+const RE_CLIENTE_PARCEIRO = /wellhub|gympass|total\s?pass/i
+const RE_CLIENTE_CLASSPASS = /class\s?pass/i
+const COPY_CHECKIN_PARCEIRO = 'No Wellhub/TotalPass a presença NÃO é automática — o check-in precisa ser feito dentro do horário da aula pra valer como presença. 🙏'
+export function semPresencaAutomatica(mensagem: string, textoFinal: string, historico?: Array<{ content?: string }>): string {
+  const txt = String(textoFinal || '')
+  if (!RE_PRESENCA_AUTOMATICA.test(txt)) return txt
+  // Detecta o app pelo contexto do CLIENTE (mensagem + histórico), NÃO pela resposta — a resposta
+  // certa do ClassPass cita "Wellhub/TotalPass" de comparação e não pode disparar a trava.
+  const ctxCliente = [String(mensagem || ''), ...(historico || []).slice(-6).map((t) => String(t?.content || ''))].join('\n')
+  if (!RE_CLIENTE_PARCEIRO.test(ctxCliente)) return txt // sem contexto Wellhub/TotalPass → não mexe
+  if (RE_CLIENTE_CLASSPASS.test(ctxCliente)) return txt // ClassPass: lá a presença É automática mesmo
+  const limpo = txt.split('\n').map((linha) =>
+    RE_PRESENCA_AUTOMATICA.test(linha)
+      ? linha.split(/(?<=[.!?…])\s+/).filter((f) => !RE_PRESENCA_AUTOMATICA.test(f)).join(' ').replace(/[ \t]+/g, ' ').trim()
+      : linha,
+  ).join('\n').replace(/\n{3,}/g, '\n\n').trim()
+  return limpo.replace(/[^A-Za-zÀ-ÿ]/g, '').length >= 15 ? limpo : COPY_CHECKIN_PARCEIRO
+}
+
 // TRAVA DETERMINÍSTICA — NÃO CONCORDAR COM O PRINT DO CLIENTE (piso 100%, só em resposta com imagem).
 // O cliente manda um print da PRÓPRIA tela (app do parceiro, pagamento, reserva) e o modelo trata
 // o print como PROVA e CONFIRMA a versão dele: "pelo print dá pra ver que o check-in já aparece
@@ -924,6 +951,7 @@ Antes de pedir o "sim" final, você PODE lembrar de forma BEM curta e leve da fl
   • No Just CT: o ClassPass dá acesso APENAS à MUSCULAÇÃO LIVRE. Se a pessoa quiser fazer PERSONAL (Coach CT), o ClassPass não paga o personal — mas ela pode usar o ClassPass pra AGENDAR o acesso ao CT (a musculação livre) E comprar um Coach CT avulso no nosso site (https://www.justclubct.com.br) para o personal em si.
   • NÓS (o Studio) sempre marcamos a presença do ClassPass — não precisa check-in tipo Wellhub/TotalPass, e não fale em multa. Se não tiver certeza de um detalhe específico, confirme com a equipe em vez de inventar. ATENÇÃO: isso vale SOMENTE para ClassPass; Wellhub/TotalPass seguem a regra do check-in no horário (abaixo).
 - NUNCA DÊ RAZÃO ao cliente nem aceite como VERDADE o que ele AFIRMA de um fato que você NÃO verificou (REGRA CRÍTICA — você não sabe se é verdade): quando o cliente afirma algo que você não consegue confirmar com as ferramentas — "vocês cancelaram a aula", "o coach não apareceu", "fiz check-in no horário", "paguei e não caiu", "me cobraram errado", "a aula sumiu", "já tinha reservado" — você NÃO tem como saber se é verdade (ele pode estar certo OU não). É TERMINANTEMENTE PROIBIDO: (a) CONCORDAR / dar razão ("é, realmente vocês cancelaram", "isso foi um erro nosso", "você tem razão"); (b) REPETIR a acusação como fato aceito, mesmo no CONDICIONAL que embute a culpa ("se a aula foi cancelada pela gente, então...", "como vocês cancelaram, a vaga volta..."); (c) INVENTAR uma consequência ou solução em cima disso ("a vaga volta pra você automaticamente", "aparece liberada no seu app"). O certo é NEUTRO: não confirme NEM negue a versão dele, não bote culpa em ninguém, e — se é algo que precisa ser apurado — encaminhe pra EQUIPE verificar, sem prometer resultado. Vale pra QUALQUER acusação/afirmação de fato (cancelamento, falta, cobrança, coach, reserva). (Para RESERVA/CHECK-IN feito pelo APP do parceiro ou ClassPass vale o que está nas regras abaixo: aí nem escala, é domínio deles.)
+- PRESENÇA NUNCA É AUTOMÁTICA no Wellhub/TotalPass (REGRA — PROIBIDO inventar que "está tudo certo"): é TERMINANTEMENTE PROIBIDO dizer, pra quem usa Wellhub/TotalPass, que "o check-in não é necessário", "a presença é registrada automaticamente", "não precisa se preocupar" ou "você está coberto(a)". Isso é FALSO — presença automática SEM check-in é regra EXCLUSIVA do ClassPass (lá o Studio marca a presença). No Wellhub/TotalPass o check-in é SEMPRE obrigatório e feito DENTRO do horário da aula; sem check-in válido no horário, conta FALTA. NUNCA tranquilize dizendo que está tudo certo/coberto sem confirmar que o check-in foi feito no horário — na dúvida, diga que o check-in É necessário, nunca invente que não precisa.
 - CHECK-IN, FALTA e MULTA (REGRA CRÍTICA — NUNCA presuma que a cobrança é indevida): quando o cliente diz que levou multa MAS fez check-in, o cenário MAIS PROVÁVEL é que o check-in foi feito FORA da janela do treino (em outro horário, às vezes num período bem distante) — e aí a multa está CORRETA e NÃO é anulada. Regras invioláveis:
   1) O check-in só é VALIDADO do nosso lado quando é feito DENTRO da janela do horário da aula (perto do Studio). Esse é o ponto que o cliente precisa entender: o check-in só conta como presença se cair NA janela daquela aula — que vai de 1h ANTES do início até 1h DEPOIS do fim da aula; se for feito FORA dessa janela (em outro horário/período — ex.: de madrugada pra uma aula de manhã), o sistema NÃO valida esse check-in — ou seja, ele NÃO anula a falta da reserva e, consequentemente, NÃO tira a multa. Mesmo que o app mostre "check-in realizado", do nosso lado ele não entra como presença se foi fora da janela.
   2) Você NÃO tem acesso ao horário exato em que o check-in foi feito. Então NUNCA presuma que ele foi válido/no horário, e NUNCA diga "não deveria gerar multa", "isso é um engano", "cobrança indevida" ou "independente de qualquer coisa".
@@ -2162,7 +2190,7 @@ ATENÇÃO (REGRA CRÍTICA): o print é o que o CLIENTE mostra — NÃO é prova 
     }
     const rev = await revisarResposta({ client, faqTxt, transcript, draft, escalou: false })
     const final = rev ? (rev.escalar ? FALLBACK_SEM_INFO : finaliza(rev.texto)) : finaliza(draft)
-    return { texto: resgatarAppParceiro(mensagem, resgatarNoShow(mensagem, resgatarHybrid(mensagem, final, historico), historico), historico) }
+    return { texto: semPresencaAutomatica(mensagem, resgatarAppParceiro(mensagem, resgatarNoShow(mensagem, resgatarHybrid(mensagem, final, historico), historico), historico), historico) }
   }
-  return { texto: resgatarAppParceiro(mensagem, resgatarNoShow(mensagem, resgatarHybrid(mensagem, FALLBACK_SEM_INFO, historico), historico), historico) }
+  return { texto: semPresencaAutomatica(mensagem, resgatarAppParceiro(mensagem, resgatarNoShow(mensagem, resgatarHybrid(mensagem, FALLBACK_SEM_INFO, historico), historico), historico), historico) }
 }
