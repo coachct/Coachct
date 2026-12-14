@@ -4,7 +4,8 @@
 // (gravado por gatilho no banco desde 03/12/2026 — mudanças anteriores não
 // existem). Para alterar um valor, continua valendo a tela de cadastro.
 // Exceção (14/12/2026): o VT combinado (por dia ou por mês) é editado aqui, na
-// tabela rh_vale_transporte. Ele NÃO alimenta a folha, que segue com o VT
+// tabela rh_vale_transporte. Por dia = VT por dia trabalhado; por mês = ajuda
+// de custo, em que o valor é o máximo do mês. Ele NÃO alimenta a folha, que segue com o VT
 // mensal do cadastro do funcionário.
 // Só Ricardo e Ju: a RLS do histórico só responde aos dois.
 import { Fragment, useEffect, useMemo, useState } from 'react'
@@ -37,7 +38,7 @@ const CAMPO_LABEL: Record<string, string> = {
   valor_por_aula: 'Valor por aula',
   salario: 'Salário',
   vale_transporte: 'Vale-transporte na folha',
-  vt_combinado: 'VT combinado',
+  vt_combinado: 'VT / ajuda de custo',
   vale_alimentacao: 'Vale-alimentação',
 }
 
@@ -244,6 +245,9 @@ export default function RhRemuneracaoPage() {
                               {vts[k(p)] ? `${brl(vts[k(p)].valor)}/${vts[k(p)].periodicidade === 'dia' ? 'dia' : 'mês'}` : '—'}
                               <Pencil size={12} className="text-gray-400" />
                             </button>
+                            {vts[k(p)]?.periodicidade === 'mes' && (
+                              <div className="whitespace-nowrap px-1.5 text-xs text-gray-400">ajuda de custo (máx.)</div>
+                            )}
                             {!coach && <div className="whitespace-nowrap px-1.5 text-xs text-gray-400">na folha: {brl(v.vale_transporte)}</div>}
                           </td>
                           <td className="px-4 py-3 text-right text-gray-700">{coach ? '—' : brl(v.vale_alimentacao)}</td>
@@ -310,9 +314,9 @@ export default function RhRemuneracaoPage() {
       {editVt && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
-            <h2 className="text-lg font-bold text-gray-900">Vale-transporte</h2>
+            <h2 className="text-lg font-bold text-gray-900">VT / ajuda de custo</h2>
             <p className="mt-1 text-sm text-gray-500">{editVt.pessoa.nome}</p>
-            <div className="mt-4 flex gap-2">
+            <div className="mt-4 flex flex-col gap-2">
               <input
                 autoFocus
                 inputMode="decimal"
@@ -328,11 +332,11 @@ export default function RhRemuneracaoPage() {
                 aria-label="Por dia ou por mês"
                 className={selectCls}
               >
-                <option value="dia">por dia</option>
-                <option value="mes">por mês</option>
+                <option value="dia">VT por dia</option>
+                <option value="mes">Ajuda de custo por mês</option>
               </select>
             </div>
-            <p className="mt-2 text-xs text-gray-400">Deixe vazio se não recebe VT. Não altera a folha.</p>
+            <p className="mt-2 text-xs text-gray-400">Na ajuda de custo, o valor é o máximo do mês. Deixe vazio se não recebe. Não altera a folha.</p>
             {erroVt && <p className="mt-2 text-sm text-red-600">{erroVt}</p>}
             <div className="mt-5 flex justify-end gap-2">
               <button onClick={() => setEditVt(null)} disabled={salvandoVt}
