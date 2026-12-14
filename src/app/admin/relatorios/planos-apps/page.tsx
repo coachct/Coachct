@@ -16,6 +16,107 @@ const ORIGEM_LABEL: Record<string, string> = {
 }
 const PAGINA = 1000 // teto do PostgREST: busca em páginas pra não truncar sem avisar
 
+const PERIODOS = [30, 60, 90]
+
+type UsoPlano = { app: AppParceiro; plano: string | null; clientes: number; treinos: number }
+
+// Uso real por plano: presenças no Club pelo app, nos últimos N dias (até ontem)
+function UsoPorPlano() {
+  const [dias, setDias] = useState(30)
+  const [uso, setUso] = useState<UsoPlano[] | null>(null)
+  const [erro, setErro] = useState('')
+
+  useEffect(() => {
+    let vivo = true
+    setUso(null)
+    setErro('')
+    supabase.rpc('club_uso_por_plano_parceiro', { p_dias: dias }).then(({ data, error }: any) => {
+      if (!vivo) return
+      if (error) setErro(error.message)
+      else setUso(data || [])
+    })
+    return () => { vivo = false }
+  }, [dias])
+
+  const soma = (ls: UsoPlano[], campo: 'clientes' | 'treinos') => ls.reduce((t, l) => t + l[campo], 0)
+  const pct = (n: number, total: number) => (total ? Math.round((n / total) * 100) : 0)
+  const media = (treinos: number, clientes: number) =>
+    clientes ? (treinos / clientes).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '—'
+
+  return (
+    <div className="card mb-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div>
+          <div className="font-semibold text-gray-900">Uso por plano</div>
+          <div className="text-sm text-gray-500">Presenças no JustClub até ontem</div>
+        </div>
+        <div className="flex gap-1">
+          {PERIODOS.map((d) => (
+            <button key={d} type="button" onClick={() => setDias(d)}
+              className={`px-3 py-1.5 rounded-lg text-sm ${dias === d ? 'bg-primary-600 text-white' : 'text-gray-600 hover:bg-gray-100'}`}>
+              {d} dias
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {erro ? (
+        <div className="text-sm text-red-600">Erro ao carregar o uso: {erro}</div>
+      ) : !uso ? <Spinner /> : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+          {APPS.map((app) => {
+            const doApp = uso.filter((u) => u.app === app)
+            const comPlano = doApp.filter((u) => u.plano)
+            const totClientes = soma(comPlano, 'clientes')
+            const totTreinos = soma(comPlano, 'treinos')
+            const treinosApp = soma(doApp, 'treinos')
+            return (
+              <div key={app} className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-xs text-gray-400 uppercase tracking-wide border-b border-gray-100">
+                      <th className="text-left pb-3 pr-3">{NOME_APP_PARCEIRO[app]}</th>
+                      <th className="text-right pb-3 pr-3">Clientes</th>
+                      <th className="text-right pb-3 pr-3">Treinos</th>
+                      <th className="text-right pb-3">Treinos por cliente</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-50">
+                    {PLANOS_PARCEIRO[app].map((plano) => {
+                      const u = comPlano.find((x) => x.plano === plano)
+                      const c = u?.clientes || 0
+                      const t = u?.treinos || 0
+                      return (
+                        <tr key={plano}>
+                          <td className="py-2.5 pr-3 font-medium text-gray-900">{plano}</td>
+                          <td className="py-2.5 pr-3 text-right text-gray-600 whitespace-nowrap">{c} · {pct(c, totClientes)}%</td>
+                          <td className="py-2.5 pr-3 text-right text-gray-600 whitespace-nowrap">
+                            <span className="font-semibold text-gray-900">{t}</span> · {pct(t, totTreinos)}%
+                          </td>
+                          <td className="py-2.5 text-right font-semibold text-primary-700">{media(t, c)}</td>
+                        </tr>
+                      )
+                    })}
+                    <tr className="font-semibold text-gray-900">
+                      <td className="py-2.5 pr-3">Total</td>
+                      <td className="py-2.5 pr-3 text-right">{totClientes}</td>
+                      <td className="py-2.5 pr-3 text-right">{totTreinos}</td>
+                      <td className="py-2.5 text-right">{media(totTreinos, totClientes)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <div className="text-xs text-gray-500 mt-2">
+                  Plano conhecido em {totTreinos} de {treinosApp} treinos ({pct(totTreinos, treinosApp)}%)
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function PlanosAppsPage() {
   const [linhas, setLinhas] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -101,6 +202,8 @@ export default function PlanosAppsPage() {
           )
         })}
       </div>
+
+      <UsoPorPlano />
 
       <div className="card">
         <div className="flex flex-wrap items-center gap-2 mb-4">
