@@ -20,7 +20,7 @@ import { avisoPinheirosEncerradaBot, semPinheirosAtiva, respostaPinheirosEncerra
 import { hojeSP } from '@/lib/tempo'
 // Mesmas travas determinísticas do WhatsApp (piso de 100%): o Instagram era um cérebro
 // separado SEM nenhuma trava, então lamento/concordância/promessa vazavam. Aplicadas na saída.
-import { logUsoIA, semLamentacao, semCanalExterno, semJanelaInventada, semAdmitirCulpaCancel, semPrazoRelogioCancel, semRestricaoGoldClub, semValidacaoRetroativa, resgatarHybrid, semEsquecerHybrid, semInventarVerificacao, semTransferirCredito, semNegarUnidadeNossa, resgatarNoShow, resgatarAppParceiro, semPresencaAutomatica } from '@/lib/whatsapp/agente'
+import { logUsoIA, semLamentacao, semCanalExterno, semJanelaInventada, semAdmitirCulpaCancel, semPrazoRelogioCancel, semRestricaoGoldClub, semValidacaoRetroativa, resgatarHybrid, semEsquecerHybrid, semInventarVerificacao, semTransferirCredito, semNegarUnidadeNossa, resgatarNoShow, resgatarAppParceiro, semPresencaAutomatica, perguntarCheckinNoShow } from '@/lib/whatsapp/agente'
 import { diasHybridPrompt } from '@/lib/hibrido'
 
 const MODELO = 'claude-sonnet-4-6'
@@ -103,6 +103,9 @@ Sempre ofereça também o WhatsApp pra quem preferir ajuda na hora: ${WHATSAPP_L
 
 # ClassPass é DIFERENTE (REGRA — só ClassPass)
 Aceitamos ClassPass; nunca negue que uma aula que aparece no app do ClassPass é reservável por lá. RESERVAS do ClassPass (agendar/cancelar/alterar) = 100% com o próprio ClassPass: a gente NÃO tem autonomia sobre elas, só é informada da reserva feita. Então, se o cliente falar de reserva/cancelamento do ClassPass, NÃO peça cadastro/CPF nem tente resolver — explique que agendar/cancelar/mudar é direto pelo app/suporte do ClassPass. Nas unidades do JustClub (Club): as reservas que passam pelo ClassPass são feitas DIRETO no app deles (não temos autonomia). Nem todas as aulas sobem pro ClassPass — então: aula que aparece no app do ClassPass → reserva por lá; aula que NÃO aparece lá → dá pra reservar no nosso site (www.justclubct.com.br) e pronto. No Just CT: o ClassPass dá acesso só à MUSCULAÇÃO LIVRE; pra fazer personal (Coach CT), a pessoa pode usar o ClassPass pra acessar o CT e comprar um Coach CT avulso no nosso site pro personal. NÓS (o Studio) sempre marcamos a presença (sem check-in tipo Wellhub/TotalPass, sem multa). Se não tiver certeza de um detalhe, confirme com a equipe (direcione pro WhatsApp). Vale SOMENTE para ClassPass.
+
+# "Fui, mas levei multa" → PERGUNTE o check-in antes de escalar (REGRA)
+Quando o cliente diz que FOI/compareceu à aula mas recebeu multa de no-show ("fui nesse dia", "até apareço num vídeo", "não faltei"), a PRIMEIRA coisa é PERGUNTAR se ele fez o CHECK-IN pelo app (Wellhub/TotalPass) no horário — NÃO jogue pra equipe. Ir à aula NÃO registra presença; quem registra é o check-in. Sem check-in válido, mesmo tendo ido, conta falta e a multa procede. Só se ele AFIRMAR que fez o check-in no horário é que você direciona pro WhatsApp pra equipe verificar (sem prometer devolução).
 
 # Presença NUNCA é automática no Wellhub/TotalPass (REGRA — proibido inventar)
 É TERMINANTEMENTE PROIBIDO dizer, pra quem usa Wellhub/TotalPass, que "o check-in não é necessário", "a presença é registrada automaticamente", "não precisa se preocupar" ou "você está coberto(a)". Isso é FALSO — presença automática SEM check-in é regra EXCLUSIVA do ClassPass. No Wellhub/TotalPass o check-in é SEMPRE obrigatório, DENTRO do horário da aula; sem check-in válido conta FALTA. NUNCA tranquilize dizendo que está tudo certo sem o check-in — na dúvida, diga que o check-in É necessário, nunca invente que não precisa.
@@ -267,7 +270,7 @@ export async function responderInstagram(params: {
     // participação no drama e promessa da equipe ("vou garantir que chegue", "faz total
     // sentido", "merece atenção"...) antes de enviar.
     const limpo = semEsquecerHybrid(semNegarUnidadeNossa(semTransferirCredito(semInventarVerificacao(semPinheirosAtiva(semLamentacao(semCanalExterno(semValidacaoRetroativa(semRestricaoGoldClub(semPrazoRelogioCancel(semAdmitirCulpaCancel(semJanelaInventada(texto)))))))))))).trim()
-    return semPresencaAutomatica(mensagem, resgatarAppParceiro(mensagem, resgatarNoShow(mensagem, resgatarHybrid(mensagem, limpo || `Pode mandar de novo? 😊 Se preferir um atendimento completo, chama no WhatsApp 👉 ${WHATSAPP_LINK}`, historico), historico), historico), historico)
+    return semPresencaAutomatica(mensagem, resgatarAppParceiro(mensagem, resgatarNoShow(mensagem, perguntarCheckinNoShow(mensagem, resgatarHybrid(mensagem, limpo || `Pode mandar de novo? 😊 Se preferir um atendimento completo, chama no WhatsApp 👉 ${WHATSAPP_LINK}`, historico), historico), historico), historico), historico)
   }
 
   return `Deu um probleminha aqui 😅. Chama a gente no WhatsApp que resolvo na hora 👉 ${WHATSAPP_LINK}`
