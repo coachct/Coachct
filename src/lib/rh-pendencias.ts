@@ -29,6 +29,10 @@ export const GRUPO_LABEL: Record<GrupoPendencia, string> = {
   contabilidade: 'Contas da contabilidade a lançar',
 }
 
+// Prefixos de chave que aceitam "Ciente" (contratos de estágio e documentos).
+// Fechamento e folha não: somem sozinhos quando resolvidos. 16/12/2026.
+export const PODE_CIENTE = ['estagio-sem:', 'estagio:', 'docs:', 'doc-id:']
+
 const AVISO_ESTAGIO_DIAS = 30
 const URGENTE_ESTAGIO_DIAS = 7
 const URGENTE_SALARIO_DIAS = 3
@@ -113,12 +117,12 @@ export async function calcularPendencias(supabase: SupabaseClient): Promise<Pend
       const d = diasAte(fim, hoje)
       if (d < 0) {
         out.push({
-          chave: `estagio:${k}`, grupo: 'estagio', urgente: true, link: '/admin/rh/contratos',
+          chave: `estagio:${k}:${fim}`, grupo: 'estagio', urgente: true, link: '/admin/rh/contratos',
           titulo: `${p.nome}: contrato de estágio venceu`, detalhe: `Fim em ${br(fim)}`,
         })
       } else if (d <= AVISO_ESTAGIO_DIAS) {
         out.push({
-          chave: `estagio:${k}`, grupo: 'estagio', urgente: d <= URGENTE_ESTAGIO_DIAS, link: '/admin/rh/contratos',
+          chave: `estagio:${k}:${fim}`, grupo: 'estagio', urgente: d <= URGENTE_ESTAGIO_DIAS, link: '/admin/rh/contratos',
           titulo: `${p.nome}: contrato de estágio vence ${emDias(d)}`, detalhe: `Fim em ${br(fim)}`,
         })
       }
