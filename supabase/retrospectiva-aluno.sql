@@ -1,16 +1,15 @@
 -- =============================================
 -- RETROSPECTIVA DO ALUNO (aba Perfil de /minha-conta)
--- Aplicado em produção em 2026-12-16, liberado só para teste do Ricardo.
+-- Aplicado em produção em 2026-12-16.
 -- =============================================
 --
--- Só leitura: nenhuma tabela é criada ou alterada. Duas funções:
+-- Não altera nenhuma tabela existente. Duas funções e um cache:
 --   retrospectiva_calcular(cliente, ano) → interna, sem grant para ninguém do site
 --   minha_retrospectiva()                → o que o site chama; só devolve dados do
 --                                          próprio usuário logado (auth.uid())
 --
--- LIBERAÇÃO: enquanto estiver em teste, minha_retrospectiva() devolve null para
--- todo mundo fora de v_teste. Para abrir a todos, troque v_aberto para true
--- (vale a regra de no mínimo 5 aulas no ano).
+-- LIBERAÇÃO: aberto a todos com 5+ aulas no ano desde 16/12/2026. Para tirar do
+-- ar na hora, sem deploy: troque v_aberto para false em minha_retrospectiva().
 --
 -- O QUE CONTA COMO AULA
 --   Clubs: club_reservas 'presente'. Coach CT: agendamentos 'realizado'.
@@ -114,27 +113,50 @@ $$;
 
 revoke all on function public.retrospectiva_calcular(uuid, int) from public, anon, authenticated;
 
+-- Cache: calcular varre o ano de todos os alunos por causa do ranking (~0,2 s).
+-- Como roda a cada abertura de /minha-conta, guarda o resultado por 1 hora.
+create table if not exists public.retrospectiva_cache (
+  cliente_id uuid primary key references public.clientes(id) on delete cascade,
+  dados jsonb,
+  gerado_em timestamptz not null default now()
+);
+alter table public.retrospectiva_cache enable row level security;
+-- Sem policy e sem grant para o site: só a função abaixo lê e grava.
+revoke all on public.retrospectiva_cache from public, anon, authenticated;
+grant all on public.retrospectiva_cache to service_role;
+
 create or replace function public.minha_retrospectiva()
 returns jsonb
 language plpgsql
-stable
+volatile
 security definer
 set search_path = public
 as $$
 declare
-  v_aberto  constant boolean := false;
-  v_teste   constant uuid[]  := array['f931f633-9c43-4da4-bc70-ead7707e90be']::uuid[]; -- Ricardo
+  v_aberto  constant boolean := true; -- liberado para todos em 16/12/2026
   v_cliente uuid;
   v         jsonb;
 begin
-  if auth.uid() is null then return null; end if;
+  if not v_aberto or auth.uid() is null then return null; end if;
   select id into v_cliente from clientes where user_id = auth.uid() limit 1;
-  if v_cliente is null then return null; end if;
-  if not (v_aberto or v_cliente = any(v_teste)) then return null; end if;
+  if v_cliente is null or v_cliente = '66f7e3a4-ba7f-4cbb-9a05-5cbead08cc25' then return null; end if;
+
+  select dados into v from retrospectiva_cache
+  where cliente_id = v_cliente and gerado_em > now() - interval '1 hour';
+  if found then return v; end if;
+
+  -- Quem claramente não chega a 5 aulas sai antes do cálculo pesado
+  if (select count(*) from club_reservas where cliente_id = v_cliente and status = 'presente')
+   + (select count(*) from agendamentos where cliente_id = v_cliente and status = 'realizado')
+   + (select count(*) from aulas where cliente_id = v_cliente and status = 'finalizada') < 5
+  then return null; end if;
 
   v := retrospectiva_calcular(v_cliente, 2026);
-  if v is null or (v->>'aulas')::int < 5 then return null; end if;
-  return v || jsonb_build_object('teste', v_cliente = any(v_teste));
+  if (v->>'aulas')::int < 5 then v := null; end if;
+
+  insert into retrospectiva_cache (cliente_id, dados, gerado_em) values (v_cliente, v, now())
+  on conflict (cliente_id) do update set dados = excluded.dados, gerado_em = excluded.gerado_em;
+  return v;
 end;
 $$;
 

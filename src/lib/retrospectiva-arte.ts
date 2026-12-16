@@ -9,7 +9,6 @@ export type Retrospectiva = {
   mes_ini: number; mes_fim: number; meses: Record<string, number>
   modalidades: { tipo: string; n: number }[]
   cargas: { nome: string; de: number; para: number }[]
-  teste?: boolean
 }
 export type Estilo = 'comprovante' | 'anilha' | 'cargas' | 'resumo'
 
@@ -141,7 +140,7 @@ function cardComprovante(c: Ctx, d: Retrospectiva) {
       txt(c, `Comprovante de treino ${d.ano}`, 202.5, y + 58, mono(14), { cor: P, al: 'center' })
     } },
     risco,
-    linhas([[d.sexo === 'F' ? 'Aluna' : 'Aluno', nomeCurto(d.nome)], ['Período', `${MES[d.mes_ini - 1].toLowerCase()} a ${MES[d.mes_fim - 1].toLowerCase()}`]]),
+    linhas([[d.sexo === 'F' ? 'Aluna' : d.sexo === 'M' ? 'Aluno' : 'Nome', nomeCurto(d.nome)], ['Período', `${MES[d.mes_ini - 1].toLowerCase()} a ${MES[d.mes_fim - 1].toLowerCase()}`]]),
     risco,
     linhas(mods(d).map(m => [m.nome, `${m.n}x`])),
     risco,

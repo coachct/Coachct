@@ -9,18 +9,10 @@ import { gerarArte, type Estilo, type Retrospectiva } from '@/lib/retrospectiva-
 const ACCENT = '#ff2d9b'
 const NOME: Record<Estilo, string> = { comprovante: 'Comprovante', anilha: 'Anilha', cargas: 'Cargas', resumo: 'Resumo' }
 
-// Só para quem está testando e não tem carga registrada no CT: o estilo aparece
-// com números de exemplo, avisado na tela. Aluno comum nunca recebe isto.
-const CARGAS_EXEMPLO = [
-  { nome: 'Cadeira abdutora', de: 85, para: 145 }, { nome: 'Leg press', de: 70, para: 120 },
-  { nome: 'Bom dia', de: 30, para: 55 }, { nome: 'Puxada aberta', de: 17.5, para: 35 },
-]
-
 export default function RetrospectivaPage() {
   const { user, loading } = useAuth()
   const router = useRouter()
   const [d, setD] = useState<Retrospectiva | null>(null)
-  const [exemplo, setExemplo] = useState(false)
   const [estilo, setEstilo] = useState<Estilo>('comprovante')
   const [soDados, setSoDados] = useState(false)
   const [arte, setArte] = useState<{ file: File; url: string } | null>(null)
@@ -35,9 +27,7 @@ export default function RetrospectivaPage() {
       if (!vivo) return
       const r = data as Retrospectiva | null
       if (!r) { router.replace('/minha-conta'); return }
-      const ex = !!r.teste && r.cargas.length === 0
-      setExemplo(ex)
-      setD(ex ? { ...r, cargas: CARGAS_EXEMPLO } : r)
+      setD(r)
     })
     return () => { vivo = false }
   }, [user, loading])
@@ -97,8 +87,7 @@ export default function RetrospectivaPage() {
     flex: 1, minHeight: 48, borderRadius: 10, fontSize: 15, fontWeight: 700, cursor: 'pointer', fontFamily: "'DM Sans', sans-serif",
     border: cheio ? 'none' : '1px solid #666', background: cheio ? ACCENT : 'transparent', color: cheio ? '#0a0a0a' : '#fff', opacity: arte ? 1 : .5,
   })
-  const dica = msg || (estilo === 'cargas' && exemplo ? 'Cargas de exemplo: você não tem carga registrada no CT.'
-    : soDados ? 'Fundo transparente, para colar na sua foto.' : 'Pronto para postar, do jeito que está.')
+  const dica = msg || (soDados ? 'Fundo transparente, para colar na sua foto.' : 'Pronto para postar, do jeito que está.')
 
   return (
     <div style={{ minHeight: '100vh', background: '#080808', color: '#fff', fontFamily: "'DM Sans', sans-serif" }}>
