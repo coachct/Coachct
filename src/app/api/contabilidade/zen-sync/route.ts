@@ -5,7 +5,30 @@
 // ?desde=AAAA-MM-DD puxa desde essa data (carga inicial); padrão = últimos 45 dias.
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/api-admin'
-import { EMPRESAS_ZEN, SessaoZen, dataZen, refDownload, tipoDoDocumento, zenConfigurado } from '@/lib/zen'
+import { PDFDocument } from 'pdf-lib'
+import { EMPRESAS_ZEN, SessaoZen, dataZen, ehZip, pdfsDoZip, refDownload, tipoDoDocumento, zenConfigurado } from '@/lib/zen'
+
+// .zip do Zen → um PDF só com todos os PDFs de dentro (null se não tiver PDF).
+async function pdfUnico(zip: Buffer): Promise<Buffer | null> {
+  const pdfs = pdfsDoZip(zip)
+  if (pdfs.length === 0) return null
+  if (pdfs.length === 1) return pdfs[0].bytes
+  const final = await PDFDocument.create()
+  for (const p of pdfs) {
+    try {
+      const doc = await PDFDocument.load(p.bytes, { ignoreEncryption: true })
+      const paginas = await final.copyPages(doc, doc.getPageIndices())
+      paginas.forEach(pg => final.addPage(pg))
+    } catch (e) {
+      console.error('[zen-sync] pdf do zip ilegível', p.nome)
+    }
+  }
+  return final.getPageCount() ? Buffer.from(await final.save()) : null
+}
+
+function hojeSP(): string {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
+}
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -49,8 +72,17 @@ export async function GET(req: NextRequest) {
 
         const docs = await zen.listar(desde, ate)
         porEmpresa[e.empresa] = docs.length
+        const hoje = hojeSP()
+        const quinzeDiasAtras = new Date(Date.now() - 15 * 86400_000).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
         const linhas = docs
           .map(d => ({
+            // Arquivado no Zen = alguém já baixou. Se já venceu (ou é antigo, sem vencimento),
+            // entra como "ignorado" para não encher o "a conferir" com conta já paga.
+            // Dá para voltar pelo botão "Voltar para conferir".
+            situacao:
+              d.arquivado && (dataZen(d.DateExpire) ? dataZen(d.DateExpire)! < hoje : (dataZen(d.DateCreation) || '') < quinzeDiasAtras)
+                ? 'ignorado'
+                : 'novo',
             zen_id: d.Id,
             empresa: e.empresa,
             cnpj: e.cnpj,
@@ -89,7 +121,15 @@ export async function GET(req: NextRequest) {
           if (!f.zen_download_ref) continue
           let path = ''
           try {
-            const { bytes, mime } = await zen.baixar(f.zen_download_ref)
+            let { bytes, mime } = await zen.baixar(f.zen_download_ref)
+            if (ehZip(bytes)) {
+              const pdf = await pdfUnico(bytes)
+              if (pdf) {
+                bytes = pdf
+                mime = 'application/pdf'
+                f.arquivo_nome = (f.arquivo_nome || 'documento').replace(/\.zip$/i, '') + '.pdf'
+              }
+            }
             if (MIMES_OK.includes(mime)) {
               const safe = (f.arquivo_nome || 'documento').replace(/[^\w.\-]+/g, '_').slice(-80)
               path = `zen/${String(f.enviado_em).slice(0, 7)}/${f.zen_id}-${safe}`

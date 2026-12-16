@@ -4,6 +4,8 @@
 // internos que as telas do portal usam. SÓ LEITURA: nunca chamar arquivar/enviar.
 // Baixar o PDF não muda o status "Novo" no portal (testado 15/12/2026).
 
+import { inflateRawSync } from 'node:zlib'
+
 const BASE = (process.env.ZEN_BASE_URL || 'https://contabem.app.questorpublico.com.br').replace(/\/$/, '')
 
 export type EmpresaZen = 'matriz' | 'filial_2' | 'filial_3'
@@ -49,6 +51,41 @@ function ddmmaaaa(d: Date): string {
 export function refDownload(d: DocumentoZen): string | null {
   if (!d.DownloadId) return null
   return `${d.Id}|${d.DownloadId}|${d.DownloadFilename}|${d.ShouldToFileAfterDownload}`
+}
+
+// O Zen manda guias/folha/rescisão em .zip. Leitor mínimo de zip (só zlib do Node):
+// devolve os arquivos .pdf de dentro, na ordem em que estão.
+export function pdfsDoZip(zip: Buffer): { nome: string; bytes: Buffer }[] {
+  // fim do diretório central (assinatura 0x06054b50), procurando de trás para frente
+  let eocd = -1
+  for (let i = zip.length - 22; i >= Math.max(0, zip.length - 65557); i--) {
+    if (zip.readUInt32LE(i) === 0x06054b50) { eocd = i; break }
+  }
+  if (eocd < 0) throw new Error('zip inválido')
+  const total = zip.readUInt16LE(eocd + 10)
+  let p = zip.readUInt32LE(eocd + 16)
+  const out: { nome: string; bytes: Buffer }[] = []
+  for (let n = 0; n < total; n++) {
+    if (zip.readUInt32LE(p) !== 0x02014b50) break
+    const metodo = zip.readUInt16LE(p + 10)
+    const tamComp = zip.readUInt32LE(p + 20)
+    const lenNome = zip.readUInt16LE(p + 28)
+    const lenExtra = zip.readUInt16LE(p + 30)
+    const lenCom = zip.readUInt16LE(p + 32)
+    const local = zip.readUInt32LE(p + 42)
+    const nome = zip.subarray(p + 46, p + 46 + lenNome).toString('latin1')
+    p += 46 + lenNome + lenExtra + lenCom
+    if (!/\.pdf$/i.test(nome)) continue
+    const ini = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28)
+    const dados = zip.subarray(ini, ini + tamComp)
+    if (metodo === 0) out.push({ nome, bytes: Buffer.from(dados) })
+    else if (metodo === 8) out.push({ nome, bytes: inflateRawSync(dados) })
+  }
+  return out
+}
+
+export function ehZip(b: Buffer): boolean {
+  return b.length > 4 && b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04
 }
 
 export function zenConfigurado(): boolean {
@@ -120,14 +157,25 @@ export class SessaoZen {
     return (/\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/.exec(html) || [null])[0]
   }
 
-  // Documentos recebidos da empresa atual, enviados entre as datas.
-  async listar(desde: Date, ate: Date): Promise<DocumentoZen[]> {
+  // Documentos recebidos da empresa atual, enviados entre as datas: os da lista
+  // normal + os ARQUIVADOS (o Zen tira da lista normal o que já foi baixado e
+  // arquivado — é onde ficam FGTS, DARF Previdenciária, DAS, folha e rescisões).
+  async listar(desde: Date, ate: Date): Promise<(DocumentoZen & { arquivado: boolean })[]> {
+    const [normais, arquivados] = await Promise.all([this.listarStatus(desde, ate, ''), this.listarStatus(desde, ate, 'Filed')])
+    const vistos = new Set<string>()
+    const out: (DocumentoZen & { arquivado: boolean })[] = []
+    for (const d of normais) if (!vistos.has(d.Id)) { vistos.add(d.Id); out.push({ ...d, arquivado: false }) }
+    for (const d of arquivados) if (!vistos.has(d.Id)) { vistos.add(d.Id); out.push({ ...d, arquivado: true }) }
+    return out
+  }
+
+  private async listarStatus(desde: Date, ate: Date, status: '' | 'Filed'): Promise<DocumentoZen[]> {
     const q = new URLSearchParams({
       sEcho: '1', iColumns: '7', iDisplayStart: '0', iDisplayLength: '1000',
       mDataProp_0: 'function', mDataProp_1: 'Title', mDataProp_2: 'Status', mDataProp_3: 'CategoryDescription',
       mDataProp_4: 'DateCreation', mDataProp_5: 'DateExpire', mDataProp_6: 'Id',
       Received: 'Document.Forward', Name: '', Key: '', DeadlineDate: '', 'category[]': '', UserSearch: '',
-      Status: '', Period: 'periodo', PeriodStart: ddmmaaaa(desde), PeriodEnd: ddmmaaaa(ate),
+      Status: status, Period: 'periodo', PeriodStart: ddmmaaaa(desde), PeriodEnd: ddmmaaaa(ate),
     })
     const res = await this.req(`/cliente/documentos/listar?${q}`, { headers: { 'x-requested-with': 'XMLHttpRequest' } })
     if (res.status !== 200) throw new Error(`Zen: listar falhou (${res.status})`)
