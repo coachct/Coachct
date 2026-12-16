@@ -61,7 +61,10 @@ export async function GET(req: NextRequest) {
       .maybeSingle()
     if (!doc) return NextResponse.json({ error: 'Documento não encontrado' }, { status: 404 })
     if (!doc.anexo_path) return NextResponse.json({ error: 'Este documento não tem arquivo para ler.' }, { status: 400 })
-    if (doc.situacao === 'lancado') return NextResponse.json({ error: 'Este documento já foi lançado.' }, { status: 409 })
+    // extra=1: "Lançar outra conta" de um documento que já tem uma despesa (ex.: rescisão).
+    if (doc.situacao === 'lancado' && req.nextUrl.searchParams.get('extra') !== '1') {
+      return NextResponse.json({ error: 'Este documento já foi lançado.' }, { status: 409 })
+    }
 
     const { data: blob, error } = await supabase.storage.from(BUCKET).download(doc.anexo_path)
     if (error || !blob) return NextResponse.json({ error: 'Não consegui abrir o arquivo.' }, { status: 500 })

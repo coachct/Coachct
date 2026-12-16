@@ -156,6 +156,8 @@ export default function ContasAPagarPage() {
   const [mOrigem, setMOrigem] = useState<'manual' | 'contabilidade'>('manual')
   const zenTratado = useRef(false)
   const [mVinculo, setMVinculo] = useState('')
+  // Documento com mais de uma conta (ex.: rescisão = guia FGTS + líquido): as próximas abrem em sequência.
+  const filaZen = useRef<{ path: string; titulo: string; contas: any[]; total: number } | null>(null)
 
   async function carregar() {
     setCarregando(true)
@@ -405,6 +407,7 @@ export default function ContasAPagarPage() {
   function fecharModal(salvou?: any) {
     if (mSalvando) return
     // Leitura descartada: o arquivo não fica guardado sem despesa.
+    if (salvou !== true) filaZen.current = null
     if (salvou !== true && !editando && mAnexo && !mAnexo.startsWith('zen/')) {
       const descartado = mAnexo
       tokenAtual().then((t) =>
@@ -498,11 +501,31 @@ export default function ContasAPagarPage() {
       setMLeitura(['Lido do arquivo. Confira os dados e escolha a unidade antes de salvar.', ...avisos].join(' '))
   }
 
-  async function lancarDocumentoZen(id: string) {
+  // Abre a próxima conta do mesmo documento da contabilidade, se houver.
+  function abrirProximaDoZen(): boolean {
+    const f = filaZen.current
+    if (!f || f.contas.length === 0) {
+      filaZen.current = null
+      return false
+    }
+    const c = f.contas.shift()
+    const n = f.total - f.contas.length
+    abrirNova()
+    setMOrigem('contabilidade')
+    setMAnexo(f.path)
+    aplicarLeitura(c, [
+      `Conta ${n} de ${f.total} do documento "${f.titulo}".${f.contas.length ? ' Ao salvar, abre a próxima.' : ''}`,
+    ])
+    if (f.contas.length === 0) filaZen.current = null
+    return true
+  }
+
+  async function lancarDocumentoZen(id: string, extra: boolean) {
     setErro(null)
     setLendoBoleto(true)
+    filaZen.current = null
     try {
-      const r = await fetch(`/api/admin/financeiro/contabilidade?ler=${encodeURIComponent(id)}`, {
+      const r = await fetch(`/api/admin/financeiro/contabilidade?ler=${encodeURIComponent(id)}${extra ? '&extra=1' : ''}`, {
         headers: { Authorization: `Bearer ${await tokenAtual()}` },
       })
       const j = await r.json().catch(() => ({}))
@@ -518,6 +541,11 @@ export default function ContasAPagarPage() {
         setMLeitura([...avisos, j.aviso].join(' '))
         return
       }
+      const extras: any[] = j.dados?.adicionais || []
+      if (extras.length) {
+        filaZen.current = { path: j.path, titulo: doc.titulo, contas: [...extras], total: extras.length + 1 }
+        avisos.push(`Este documento tem ${extras.length + 1} contas a pagar: esta é a 1ª. Ao salvar, abre a próxima.`)
+      }
       aplicarLeitura(j.dados || {}, avisos)
     } catch (e: any) {
       setErro(e?.message || 'Não foi possível ler o documento da contabilidade.')
@@ -528,10 +556,11 @@ export default function ContasAPagarPage() {
 
   useEffect(() => {
     if (carregando || zenTratado.current) return
-    const id = new URLSearchParams(window.location.search).get('zen')
+    const params = new URLSearchParams(window.location.search)
+    const id = params.get('zen')
     if (!id) return
     zenTratado.current = true
-    lancarDocumentoZen(id)
+    lancarDocumentoZen(id, params.get('extra') === '1')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [carregando])
 
@@ -569,6 +598,10 @@ export default function ContasAPagarPage() {
       return
     }
     fecharModal(true)
+    if (abrirProximaDoZen()) {
+      carregar()
+      return
+    }
     window.location.href = '/admin/financeiro/contabilidade'
   }
 
@@ -630,6 +663,10 @@ export default function ContasAPagarPage() {
     const veioDaContabilidade = !editando && mOrigem === 'contabilidade'
     fecharModal(true)
     if (veioDaContabilidade) {
+      if (abrirProximaDoZen()) {
+        carregar()
+        return
+      }
       window.location.href = '/admin/financeiro/contabilidade'
       return
     }

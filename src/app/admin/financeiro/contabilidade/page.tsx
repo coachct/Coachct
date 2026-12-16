@@ -243,9 +243,20 @@ export default function ContabilidadePage() {
                           </button>
                         )}
                         {d.situacao === 'lancado' && (
-                          <span className={`${btn} bg-green-50 text-green-700`}>
-                            <CheckCircle2 size={14} /> Lançado {d.tratado_em ? `em ${fmtData(d.tratado_em)}` : ''}
-                          </span>
+                          <>
+                            <span className={`${btn} bg-green-50 text-green-700`}>
+                              <CheckCircle2 size={14} /> Lançado {d.tratado_em ? `em ${fmtData(d.tratado_em)}` : ''}
+                            </span>
+                            {d.anexo_path && (
+                              <a
+                                href={`/admin/financeiro/contas-a-pagar?zen=${d.id}&extra=1`}
+                                className={`${btn} border border-gray-200 text-gray-700 hover:bg-gray-50`}
+                                title="O documento tem mais de uma conta (ex.: rescisão)"
+                              >
+                                <Receipt size={14} /> Lançar outra conta
+                              </a>
+                            )}
+                          </>
                         )}
                       </div>
                     </td>

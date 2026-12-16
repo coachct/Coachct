@@ -22,6 +22,24 @@ const FERRAMENTA: Anthropic.Tool = {
       fornecedor_id: { type: ['string', 'null'], description: 'id EXATO do fornecedor da lista que corresponde ao beneficiário; null se nenhum corresponder com segurança' },
       categoria_id: { type: ['string', 'null'], description: 'id EXATO da categoria da lista que melhor descreve a conta; null se não der para saber' },
       observacao: { type: ['string', 'null'], description: 'Em português, curto: qualquer dúvida de leitura (valor ou data pouco legível, juros/multa, mais de um valor no documento)' },
+      contas_adicionais: {
+        type: 'array',
+        description:
+          'Só quando o arquivo traz MAIS DE UMA conta a pagar separada (ex.: rescisão com a guia do FGTS e o líquido a pagar ao funcionário; pacote com várias guias). ' +
+          'A principal vai nos campos acima; cada uma das outras vai aqui. Não repita a principal; não inclua parcelas que já estão somadas num total.',
+        items: {
+          type: 'object',
+          properties: {
+            beneficiario: { type: ['string', 'null'] },
+            descricao: { type: ['string', 'null'] },
+            valor: { type: ['number', 'null'] },
+            vencimento: { type: ['string', 'null'], description: 'AAAA-MM-DD' },
+            linha_digitavel: { type: ['string', 'null'] },
+            fornecedor_id: { type: ['string', 'null'] },
+            categoria_id: { type: ['string', 'null'] },
+          },
+        },
+      },
     },
     required: ['eh_conta'],
   },
@@ -36,6 +54,8 @@ export type DadosConta = {
   fornecedor_id: string | null
   categoria_id: string | null
   observacao: string | null
+  // Outras contas a pagar do mesmo arquivo (ex.: rescisão = guia FGTS + líquido ao funcionário).
+  adicionais: Omit<DadosConta, 'adicionais' | 'observacao'>[]
 }
 
 // lido false: naoEhConta true = a IA disse que não é conta; false = não conseguiu ler.
@@ -81,7 +101,9 @@ export async function lerConta(
               'Use só o que está escrito no documento — o que não aparece ou não está legível fica null, não deduza. ' +
               'O valor é o total a pagar; o vencimento é a data de vencimento do documento. ' +
               'Depois compare o beneficiário com a lista de fornecedores (pelo CNPJ/CPF ou pelo nome) e escolha a categoria da lista. ' +
-              'Se não houver correspondência segura, deixe o id null.\n\n' +
+              'Se não houver correspondência segura, deixe o id null. ' +
+              'Se o arquivo tiver mais de uma conta a pagar separada (cada uma paga a um destinatário ou por uma guia própria), ' +
+              'registre a principal nos campos e as outras em contas_adicionais.\n\n' +
               (contexto ? `${contexto}\n\n` : '') +
               `FORNECEDORES:\n${JSON.stringify(listaForn)}\n\nCATEGORIAS:\n${JSON.stringify(listaCat)}`,
           },
@@ -97,28 +119,34 @@ export async function lerConta(
   if (!dados) return { lido: false, naoEhConta: false }
   if (dados.eh_conta === false) return { lido: false, naoEhConta: true }
 
-  // Só aceita ids que existem de fato nas listas enviadas.
-  const fornecedor = (forn || []).find((f: any) => f.id === dados.fornecedor_id) as any
-  let categoriaId: string | null = listaCat.some((c) => c.id === dados.categoria_id) ? dados.categoria_id : null
-  // Fornecedor com categoria padrão no cadastro: vale a do cadastro.
-  if (fornecedor?.categoria_padrao_id && listaCat.some((c) => c.id === fornecedor.categoria_padrao_id)) {
-    categoriaId = fornecedor.categoria_padrao_id
-  }
-  const venc = typeof dados.vencimento === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dados.vencimento) ? dados.vencimento : null
-  const valor = typeof dados.valor === 'number' && dados.valor > 0 ? Math.round(dados.valor * 100) / 100 : null
   const txt = (v: any, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null)
+
+  // Só aceita ids que existem de fato nas listas enviadas.
+  function limpar(c: any) {
+    const fornecedor = (forn || []).find((f: any) => f.id === c.fornecedor_id) as any
+    let categoriaId: string | null = listaCat.some((x) => x.id === c.categoria_id) ? c.categoria_id : null
+    // Fornecedor com categoria padrão no cadastro: vale a do cadastro.
+    if (fornecedor?.categoria_padrao_id && listaCat.some((x) => x.id === fornecedor.categoria_padrao_id)) {
+      categoriaId = fornecedor.categoria_padrao_id
+    }
+    return {
+      descricao: txt(c.descricao, 200) || txt(c.beneficiario, 200),
+      beneficiario: txt(c.beneficiario, 200),
+      valor: typeof c.valor === 'number' && c.valor > 0 ? Math.round(c.valor * 100) / 100 : null,
+      vencimento: typeof c.vencimento === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c.vencimento) ? c.vencimento : null,
+      linha_digitavel: txt(c.linha_digitavel, 120),
+      fornecedor_id: fornecedor?.id || null,
+      categoria_id: categoriaId,
+    }
+  }
+
+  const adicionais = (Array.isArray(dados.contas_adicionais) ? dados.contas_adicionais : [])
+    .slice(0, 10)
+    .map(limpar)
+    .filter((c: any) => c.valor)
 
   return {
     lido: true,
-    dados: {
-      descricao: txt(dados.descricao, 200) || txt(dados.beneficiario, 200),
-      beneficiario: txt(dados.beneficiario, 200),
-      valor,
-      vencimento: venc,
-      linha_digitavel: txt(dados.linha_digitavel, 120),
-      fornecedor_id: fornecedor?.id || null,
-      categoria_id: categoriaId,
-      observacao: txt(dados.observacao, 300),
-    },
+    dados: { ...limpar(dados), observacao: txt(dados.observacao, 300), adicionais },
   }
 }
