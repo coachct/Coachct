@@ -69,7 +69,7 @@ export async function calcularPendencias(supabase: SupabaseClient): Promise<Pend
   const [ano, mes, dia] = hoje.split('-').map(Number)
   const out: Pendencia[] = []
 
-  const [coaches, funcs, estagio, docs, cats, unidades, pags, folhas] = await Promise.all([
+  const [coaches, funcs, estagio, docs, cats, unidades, pags, folhas, rascunhos] = await Promise.all([
     supabase.from('coaches').select('id, nome').eq('ativo', true).eq('cargo', 'estagiario'),
     supabase.from('funcionarios').select('id, nome').eq('ativo', true).eq('tipo', 'estagiario'),
     supabase.from('rh_estagio').select('base, pessoa_id, fim'),
@@ -78,8 +78,10 @@ export async function calcularPendencias(supabase: SupabaseClient): Promise<Pend
     supabase.from('unidades').select('id, nome, tipo').eq('ativo', true),
     supabase.from('coach_pagamentos').select('unidade_id, periodo_fim, observacao').gte('periodo_fim', somaDias(hoje, -75)),
     supabase.from('rh_folhas').select('id, competencia'),
+    // rascunho do fechamento automático (src/lib/fechamento-coaches.ts) esperando validação
+    supabase.from('coach_fechamentos').select('tipo, periodo_fim').eq('status', 'rascunho'),
   ])
-  for (const r of [coaches, funcs, estagio, docs, cats, unidades, pags, folhas]) {
+  for (const r of [coaches, funcs, estagio, docs, cats, unidades, pags, folhas, rascunhos]) {
     if (r.error) throw new Error(r.error.message)
   }
 
@@ -201,8 +203,13 @@ export async function calcularPendencias(supabase: SupabaseClient): Promise<Pend
   for (const u of (unidades.data || []) as any[]) {
     const club = u.tipo === 'club'
     const fim = club ? fimCicloClub : fimMesAnterior
+    const temRascunho = (rascunhos.data || []).some((r: any) => r.tipo === (club ? 'club' : 'ct') && r.periodo_fim === fim)
     if (!fechados.has(`${u.id}:${fim}`)) {
-      out.push({
+      out.push(temRascunho ? {
+        chave: `fechamento:${u.id}:${fim}`, grupo: 'fechamento', urgente: true, link: '/admin/financeiro/fechamento-coaches',
+        titulo: `Validar o pagamento dos coaches — ${u.nome}`,
+        detalhe: `Fechamento até ${br(fim)} pronto, aguardando sua validação`,
+      } : {
         chave: `fechamento:${u.id}:${fim}`, grupo: 'fechamento', urgente: true, link: '/admin/relatorios/pagamentos-coaches',
         titulo: `Fechar o pagamento dos coaches — ${u.nome}`,
         detalhe: `Período até ${br(fim)} ainda não fechado`,
