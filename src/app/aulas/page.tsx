@@ -235,8 +235,12 @@ function AulasPageInner() {
   function barradoPreferencia(oc: any): boolean {
     const libera = prefBarradas[oc?.id]
     if (!libera || Date.now() >= new Date(libera).getTime()) return false
+    // Janela que só libera depois do dia da aula = aula exclusiva de Treino Avulso (ex.: Hybrid 25/12, desde 16/12)
+    const exclusiva = !!oc?.data && new Date(libera).getTime() >= new Date(oc.data + 'T00:00:00-03:00').getTime()
     setModalPreferencia(prefSoAvulso[oc?.id]
-      ? `Até ${fmtDiaHora(libera)}, esta aula é exclusiva para reservas com o produto "Treino Avulso". Pacotes, planos e apps liberam a partir dessa data.`
+      ? (exclusiva
+          ? 'Esta aula é exclusiva para reservas com o produto "Treino Avulso".'
+          : `Até ${fmtDiaHora(libera)}, esta aula é exclusiva para reservas com o produto "Treino Avulso". Pacotes, planos e apps liberam a partir dessa data.`)
       : MSG_PREFERENCIA_FREQUENTES)
     return true
   }

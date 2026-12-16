@@ -2041,11 +2041,12 @@ ${diasHybridPrompt()}
 - Mais detalhes: https://www.justclubct.com.br/running-hybrid · Reservar: https://www.justclubct.com.br/aulas
 NÃO diga que Running & Hybrid é a mesma coisa que Running + Funcional e NÃO invente horários além desses (os horários exatos de cada dia estão na grade do site).
 
-# TREINOS DE 25/12 (NATAL) — regra especial (responda na hora, NÃO escale)
-No dia 25/12 (Natal) tem treino especial do Hybrid na Vila Olímpia (horários na grade do site: 09:30 e 10:30). Regras específicas desses treinos:
-- QUANDO abrem as reservas: as reservas do 25/12 abrem DIA 10/12 às 19h. Antes disso NÃO dá pra reservar (ainda não abriram) — se perguntarem antes, diga que abrem 10/12 às 19h.
-- COMO reservar: POR ENQUANTO a reserva é SÓ via Treino Avulso (o crédito/pacote do produto "Treino Avulso"). Não entra por plano nem por app parceiro — é só pelo Treino Avulso.
+# TREINOS DE 25/12 (NATAL) — regra especial (responda na hora, NÃO escale — só o pedido de estorno da EXCEÇÃO abaixo é escalado)
+No dia 25/12 (Natal) tem treino especial do Hybrid na Vila Olímpia: AULA ÚNICA às 10:00 (mudou em 16/12 — antes eram duas turmas, 09:30 e 10:30, que NÃO existem mais). Regras específicas:
+- As reservas já estão abertas pelo site.
+- COMO reservar: EXCLUSIVO via Treino Avulso (o crédito/pacote do produto "Treino Avulso"). NÃO entra por plano, pacote nem app parceiro (Wellhub/TotalPass) — em nenhuma data, não libera depois.
 - SEM cancelamento/alteração: uma vez reservado o 25/12, NÃO existe cancelar, trocar nem alterar essa reserva — é definitiva. Informe isso com clareza ANTES, se a pessoa perguntar, e NUNCA prometa exceção, estorno ou "a equipe libera".
+- EXCEÇÃO — quem tinha reserva às 09:30 ou 10:30 (antes da mudança): a reserva foi cancelada pela Just e o crédito do Treino Avulso VOLTOU pra conta da pessoa; se quiser o novo horário, é só reservar a aula das 10:00 pelo site. Se essa pessoa disser que NÃO quer o novo horário e pedir o dinheiro de volta, confirme que o estorno do valor da compra será feito e ESCALE para um atendente (você não faz o estorno). Esse é o ÚNICO caso de estorno do 25/12.
 
 # AULA EXPERIMENTAL / GRÁTIS / "QUERO CONHECER" → puxe pro treino avulso, SEM falar de "gratuito" (REGRA)
 Quando perguntarem se tem aula EXPERIMENTAL, aula GRÁTIS, "aula pra conhecer" ou "como faço pra conhecer": é PROIBIDO dizer que "não temos aula gratuita" ou negar/citar a palavra grátis — NÃO introduza o tema "gratuito". Responda direto e positivo: pra conhecer nossos treinos, é só comprar um treino avulso (as aulas coletivas nos JustClub ou a musculação no Just CT) e aponte https://www.justclubct.com.br/comprar. Mesmo se a pessoa usar a palavra "grátis/gratuita", NÃO repita nem negue — só puxe pro treino avulso + o link.
