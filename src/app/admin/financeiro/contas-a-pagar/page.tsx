@@ -34,7 +34,7 @@ type Despesa = {
   pago: boolean
   pago_em: string | null
   forma_pagamento: string | null
-  origem: 'manual' | 'recorrente' | 'coach'
+  origem: 'manual' | 'recorrente' | 'coach' | 'contabilidade'
   observacao: string | null
   anexo_url: string | null
 }
@@ -50,11 +50,13 @@ const ORIGEM_LABEL: Record<string, string> = {
   manual: 'Manual',
   recorrente: 'Recorrente',
   coach: 'Coach',
+  contabilidade: 'Contabilidade',
 }
 const ORIGEM_BADGE: Record<string, string> = {
   manual: 'bg-gray-100 text-gray-600',
   recorrente: 'bg-purple-100 text-purple-700',
   coach: 'bg-pink-100 text-pink-700',
+  contabilidade: 'bg-sky-100 text-sky-700',
 }
 
 function hojeLocalStr(): string {
@@ -150,6 +152,9 @@ export default function ContasAPagarPage() {
   const [mLeitura, setMLeitura] = useState<string | null>(null)
   const [lendoBoleto, setLendoBoleto] = useState(false)
   const boletoRef = useRef<HTMLInputElement>(null)
+  // Lançar documento da contabilidade (Questor Zen): /contas-a-pagar?zen=<id>
+  const [mOrigem, setMOrigem] = useState<'manual' | 'contabilidade'>('manual')
+  const zenTratado = useRef(false)
 
   async function carregar() {
     setCarregando(true)
@@ -370,6 +375,7 @@ export default function ContasAPagarPage() {
     setMErro(null)
     setMAnexo(null)
     setMLeitura(null)
+    setMOrigem('manual')
     setModalAberto(true)
   }
 
@@ -397,7 +403,7 @@ export default function ContasAPagarPage() {
   function fecharModal(salvou?: any) {
     if (mSalvando) return
     // Leitura descartada: o arquivo não fica guardado sem despesa.
-    if (salvou !== true && !editando && mAnexo) {
+    if (salvou !== true && !editando && mAnexo && !mAnexo.startsWith('zen/')) {
       const descartado = mAnexo
       tokenAtual().then((t) =>
         fetch(`/api/admin/financeiro/boleto?path=${encodeURIComponent(descartado)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${t}` } }).catch(() => {})
@@ -452,8 +458,17 @@ export default function ContasAPagarPage() {
       setMForma('Boleto')
       if (!j.lido) { setMLeitura(j.aviso || 'Não foi possível ler o arquivo. Preencha à mão.'); return }
 
-      const d = j.dados || {}
-      const avisos: string[] = []
+      aplicarLeitura(j.dados || {}, [])
+    } catch (e: any) {
+      setErro(e?.message || 'Não foi possível ler o arquivo.')
+    } finally {
+      setLendoBoleto(false)
+      if (boletoRef.current) boletoRef.current.value = ''
+    }
+  }
+
+  // Preenche o modal com o que a IA leu (boleto por foto ou documento da contabilidade).
+  function aplicarLeitura(d: any, avisos: string[]) {
       if (d.descricao) setMDescricao(d.descricao)
       if (d.valor) setMValor(String(d.valor.toFixed(2)).replace('.', ',')); else avisos.push('Não consegui ler o valor.')
       if (d.vencimento) {
@@ -467,17 +482,56 @@ export default function ContasAPagarPage() {
       if (d.linha_digitavel) setMObservacao(`Linha digitável: ${d.linha_digitavel}`)
       if (d.observacao) avisos.push(d.observacao)
       if (d.valor && d.vencimento) {
-        const igual = despesas.find((x) => x.vencimento === d.vencimento && Math.abs(Number(x.valor) - d.valor) < 0.005)
-        if (igual) avisos.push(`Atenção: já existe uma despesa com este valor e vencimento ("${igual.descricao}").`)
+        // Mesmo valor com vencimento até 15 dias de diferença (ex.: recorrente que vence dia 20 e a guia dia 18).
+        const dia = (s: string) => new Date(`${s}T12:00:00`).getTime() / 86400000
+        const igual = despesas.find(
+          (x) => x.vencimento && Math.abs(Number(x.valor) - d.valor) < 0.005 && Math.abs(dia(x.vencimento) - dia(d.vencimento)) <= 15
+        )
+        if (igual) {
+          avisos.push(
+            `Atenção: já existe uma despesa de mesmo valor perto deste vencimento ("${igual.descricao}", vence ${fmtData(igual.vencimento)}${igual.origem === 'recorrente' ? ', recorrente' : ''}). Salvar aqui cria outra.`
+          )
+        }
       }
       setMLeitura(['Lido do arquivo. Confira os dados e escolha a unidade antes de salvar.', ...avisos].join(' '))
+  }
+
+  async function lancarDocumentoZen(id: string) {
+    setErro(null)
+    setLendoBoleto(true)
+    try {
+      const r = await fetch(`/api/admin/financeiro/contabilidade?ler=${encodeURIComponent(id)}`, {
+        headers: { Authorization: `Bearer ${await tokenAtual()}` },
+      })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(j.error || 'Não foi possível ler o documento da contabilidade.')
+      abrirNova()
+      setMOrigem('contabilidade')
+      setMAnexo(j.path)
+      const doc = j.documento || {}
+      const avisos: string[] = [
+        `Documento da contabilidade: "${doc.titulo}"${doc.competencia ? ` (competência ${doc.competencia} no Zen)` : ''}.`,
+      ]
+      if (!j.lido) {
+        setMLeitura([...avisos, j.aviso].join(' '))
+        return
+      }
+      aplicarLeitura(j.dados || {}, avisos)
     } catch (e: any) {
-      setErro(e?.message || 'Não foi possível ler o arquivo.')
+      setErro(e?.message || 'Não foi possível ler o documento da contabilidade.')
     } finally {
       setLendoBoleto(false)
-      if (boletoRef.current) boletoRef.current.value = ''
     }
   }
+
+  useEffect(() => {
+    if (carregando || zenTratado.current) return
+    const id = new URLSearchParams(window.location.search).get('zen')
+    if (!id) return
+    zenTratado.current = true
+    lancarDocumentoZen(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [carregando])
 
   async function abrirAnexo(path: string) {
     const r = await fetch(`/api/admin/financeiro/boleto?path=${encodeURIComponent(path)}`, { headers: { Authorization: `Bearer ${await tokenAtual()}` } })
@@ -524,7 +578,7 @@ export default function ContasAPagarPage() {
     } else {
       res = await supabase
         .from('despesas')
-        .insert({ ...payload, origem: 'manual', criado_por: user?.id ?? null, ...(mAnexo ? { anexo_url: mAnexo } : {}) })
+        .insert({ ...payload, origem: mOrigem, criado_por: user?.id ?? null, ...(mAnexo ? { anexo_url: mAnexo } : {}) })
     }
 
     if (res.error) {
@@ -534,7 +588,12 @@ export default function ContasAPagarPage() {
     }
 
     setMSalvando(false)
+    const veioDaContabilidade = !editando && mOrigem === 'contabilidade'
     fecharModal(true)
+    if (veioDaContabilidade) {
+      window.location.href = '/admin/financeiro/contabilidade'
+      return
+    }
     carregar()
   }
 

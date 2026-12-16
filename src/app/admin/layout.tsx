@@ -108,6 +108,7 @@ const nav = [
       { label: 'Valores check-in',     href: '/admin/financeiro/valores-checkin' },
       { label: 'Check-ins Apps',       href: '/admin/financeiro/checkins-wellhub' },
       { label: 'Contas a Pagar',       href: '/admin/financeiro/contas-a-pagar' },
+      { label: 'Docs da contabilidade', href: '/admin/financeiro/contabilidade' },
       { label: 'Recorrentes',          href: '/admin/financeiro/recorrentes' },
       { label: 'Parcelamentos fiscais', href: '/admin/financeiro/parcelamentos' },
       { label: 'Funcionários',         href: '/admin/financeiro/funcionarios' },
