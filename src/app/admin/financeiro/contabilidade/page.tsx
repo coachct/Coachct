@@ -25,6 +25,7 @@ type Doc = {
   situacao: 'novo' | 'lancado' | 'ignorado'
   despesa_id: string | null
   tratado_em: string | null
+  motivo: string | null
 }
 
 function fmtData(d: string | null): string {
@@ -202,6 +203,7 @@ export default function ContabilidadePage() {
                         {d.categoria} · {d.empresa_label}
                         {d.enviado_por ? ` · por ${d.enviado_por}` : ''}
                       </div>
+                      {d.motivo && d.situacao !== 'novo' && <div className="mt-1 text-xs text-sky-700">{d.motivo}</div>}
                     </td>
                     {aba === 'pagamento' && <td className="whitespace-nowrap px-4 py-3 text-gray-600">{d.competencia || '—'}</td>}
                     {aba === 'pagamento' && <td className="whitespace-nowrap px-4 py-3 text-gray-600">{fmtData(d.vencimento)}</td>}

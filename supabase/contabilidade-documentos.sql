@@ -25,7 +25,12 @@ create table if not exists public.contabilidade_documentos (
   despesa_id uuid references public.despesas(id),
   tratado_por uuid,
   tratado_em timestamptz,
-  puxado_em timestamptz not null default now()
+  puxado_em timestamptz not null default now(),
+  -- leitura da IA feita pelo cron: { nao_eh_conta, contas: [{ descricao, valor, vencimento }] }
+  leitura jsonb,
+  lido_em timestamptz,
+  -- por que o sistema marcou lançado/ignorado sozinho (ex.: "Já estava no Contas a Pagar: ...")
+  motivo text
 );
 
 create index if not exists contabilidade_documentos_fila_idx

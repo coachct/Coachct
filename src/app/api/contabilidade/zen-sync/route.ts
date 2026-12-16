@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/api-admin'
 import { PDFDocument } from 'pdf-lib'
+import { conciliarDocumentos, lerDocumentosPendentes } from '@/lib/contabilidade-conciliar'
 import { EMPRESAS_ZEN, SessaoZen, dataZen, ehZip, pdfsDoZip, refDownload, tipoDoDocumento, zenConfigurado } from '@/lib/zen'
 
 // .zip do Zen → um PDF só com todos os PDFs de dentro (null se não tiver PDF).
@@ -40,7 +41,8 @@ const BUCKET = 'financeiro-anexos'
 const MIMES_OK = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp']
 const DIAS_PADRAO = 45
 const MAX_DOWNLOADS = 60 // por execução; o resto fica para a próxima
-const PRAZO_MS = 240_000
+const PRAZO_MS = 150_000 // downloads; a leitura das guias vai até 270 s
+const MAX_LEITURAS = 20
 
 export async function GET(req: NextRequest) {
   if (!CRON_SECRET || req.headers.get('authorization') !== `Bearer ${CRON_SECRET}`) {
@@ -151,12 +153,16 @@ export async function GET(req: NextRequest) {
       await zen.trocarEmpresa(EMPRESAS_ZEN[0].companyId).catch(() => {})
     }
 
+    // Lê as guias novas e confere se já estão no Contas a Pagar.
+    const lidos = await lerDocumentosPendentes(supabase, MAX_LEITURAS, inicio + 270_000)
+    await conciliarDocumentos(supabase)
+
     const { count } = await supabase
       .from('contabilidade_documentos')
       .select('id', { count: 'exact', head: true })
       .is('anexo_path', null)
     await supabase.from('contabilidade_sync_log').insert({ ok: true, novos, pendentes_download: count || 0 })
-    return NextResponse.json({ ok: true, novos, baixados, pendentes_download: count || 0, porEmpresa })
+    return NextResponse.json({ ok: true, novos, baixados, lidos, pendentes_download: count || 0, porEmpresa })
   } catch (e) {
     const erro = e instanceof Error ? e.message : 'erro'
     await supabase.from('contabilidade_sync_log').insert({ ok: false, novos, erro })

@@ -1,14 +1,14 @@
 // Documentos da contabilidade (Questor Zen) — admin e coordenadora.
 //
 // GET: lista os documentos puxados pelo cron + última execução do cron.
-//   Antes de listar, marca como "lançado" o documento cujo PDF já virou anexo
-//   de uma despesa (é assim que o Lançar da tela de Contas a Pagar fica registrado).
+//   Antes de listar, concilia com o Contas a Pagar (src/lib/contabilidade-conciliar.ts).
 // GET ?ler=<id>: lê o PDF guardado com a IA e devolve os dados para PREENCHER
 //   a despesa em Contas a Pagar. Não lança nada.
 // POST { id, acao: 'ignorar' | 'reabrir' }.
 import { NextRequest, NextResponse } from 'next/server'
 import { exigirAdmin, supabaseAdmin } from '@/lib/api-admin'
 import { lerConta } from '@/lib/ler-conta'
+import { conciliarDocumentos } from '@/lib/contabilidade-conciliar'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -21,49 +21,6 @@ const EMPRESA_LABEL: Record<string, string> = {
   matriz: 'Matriz (Vila Olímpia)',
   filial_2: 'Filial 2 (Pinheiros)',
   filial_3: 'Filial 3 (Just CT)',
-}
-
-async function marcarLancados(supabase: ReturnType<typeof supabaseAdmin>) {
-  // Despesa excluída: o documento volta para "a conferir" (se nenhuma outra despesa usa o PDF).
-  const { data: lancados } = await supabase
-    .from('contabilidade_documentos')
-    .select('id, anexo_path')
-    .eq('situacao', 'lancado')
-    .like('anexo_path', 'zen/%')
-  const pathsL = (lancados || []).map((d: any) => d.anexo_path as string)
-  if (pathsL.length) {
-    const { data: vivas } = await supabase.from('despesas').select('id, anexo_url').in('anexo_url', pathsL).is('excluido_em', null)
-    for (const doc of lancados || []) {
-      const viva = (vivas || []).find((v: any) => v.anexo_url === doc.anexo_path)
-      if (!viva) {
-        await supabase.from('contabilidade_documentos')
-          .update({ situacao: 'novo', despesa_id: null, tratado_por: null, tratado_em: null })
-          .eq('id', doc.id).eq('situacao', 'lancado')
-      }
-    }
-  }
-
-  const { data: abertos } = await supabase
-    .from('contabilidade_documentos')
-    .select('id, anexo_path')
-    .eq('situacao', 'novo')
-    .like('anexo_path', 'zen/%')
-  const paths = (abertos || []).map((d: any) => d.anexo_path as string)
-  if (!paths.length) return
-  const { data: desp } = await supabase
-    .from('despesas')
-    .select('id, anexo_url, criado_por, criado_em')
-    .in('anexo_url', paths)
-    .is('excluido_em', null)
-  for (const d of desp || []) {
-    const doc = (abertos || []).find((a: any) => a.anexo_path === d.anexo_url)
-    if (!doc) continue
-    await supabase
-      .from('contabilidade_documentos')
-      .update({ situacao: 'lancado', despesa_id: d.id, tratado_por: d.criado_por, tratado_em: d.criado_em })
-      .eq('id', doc.id)
-      .eq('situacao', 'novo')
-  }
 }
 
 export async function GET(req: NextRequest) {
@@ -108,11 +65,11 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ...base, lido: true, dados: r.dados })
   }
 
-  await marcarLancados(supabase)
+  await conciliarDocumentos(supabase)
   const [{ data: docs, error }, { data: ultimo }] = await Promise.all([
     supabase
       .from('contabilidade_documentos')
-      .select('id, empresa, titulo, categoria, tipo, enviado_em, vencimento, competencia, enviado_por, anexo_path, situacao, despesa_id, tratado_em')
+      .select('id, empresa, titulo, categoria, tipo, enviado_em, vencimento, competencia, enviado_por, anexo_path, situacao, despesa_id, tratado_em, motivo')
       .order('enviado_em', { ascending: false })
       .limit(1000),
     supabase.from('contabilidade_sync_log').select('rodou_em, ok, erro').order('id', { ascending: false }).limit(1).maybeSingle(),
@@ -137,7 +94,7 @@ export async function POST(req: NextRequest) {
   const { error } =
     acao === 'ignorar'
       ? await q.update({ situacao: 'ignorado', tratado_por: userId, tratado_em: new Date().toISOString() }).eq('id', id).eq('situacao', 'novo')
-      : await q.update({ situacao: 'novo', tratado_por: null, tratado_em: null }).eq('id', id).eq('situacao', 'ignorado')
+      : await q.update({ situacao: 'novo', tratado_por: null, tratado_em: null, motivo: 'Reaberto à mão' }).eq('id', id).eq('situacao', 'ignorado')
   if (error) return NextResponse.json({ error: 'Erro ao salvar' }, { status: 500 })
   return NextResponse.json({ ok: true })
 }
