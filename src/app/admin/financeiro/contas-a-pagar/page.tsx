@@ -155,6 +155,7 @@ export default function ContasAPagarPage() {
   // Lançar documento da contabilidade (Questor Zen): /contas-a-pagar?zen=<id>
   const [mOrigem, setMOrigem] = useState<'manual' | 'contabilidade'>('manual')
   const zenTratado = useRef(false)
+  const [mVinculo, setMVinculo] = useState('')
 
   async function carregar() {
     setCarregando(true)
@@ -376,6 +377,7 @@ export default function ContasAPagarPage() {
     setMAnexo(null)
     setMLeitura(null)
     setMOrigem('manual')
+    setMVinculo('')
     setModalAberto(true)
   }
 
@@ -532,6 +534,43 @@ export default function ContasAPagarPage() {
     lancarDocumentoZen(id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [carregando])
+
+  // Documento da contabilidade: despesas em aberto, sem anexo, vencendo até 25 dias
+  // antes/depois — a mais parecida no valor primeiro (ex.: a recorrente do DARF).
+  const candidatasVinculo = useMemo(() => {
+    if (mOrigem !== 'contabilidade' || !mVencimento) return []
+    const dia = (s: string) => new Date(`${s}T12:00:00`).getTime() / 86400000
+    const alvo = parseValor(mValor)
+    return despesas
+      .filter((d) => !d.pago && !d.anexo_url && d.vencimento && Math.abs(dia(d.vencimento) - dia(mVencimento)) <= 25)
+      .sort((a, b) => Math.abs(Number(a.valor) - alvo) - Math.abs(Number(b.valor) - alvo))
+      .slice(0, 8)
+  }, [mOrigem, mVencimento, mValor, despesas])
+
+  async function vincularExistente() {
+    const alvo = despesas.find((d) => d.id === mVinculo)
+    if (!alvo || !mAnexo) return
+    const valorNum = parseValor(mValor)
+    if (valorNum <= 0) {
+      setMErro('Informe o valor da guia antes de vincular.')
+      return
+    }
+    setMSalvando(true)
+    setMErro(null)
+    const obs = [alvo.observacao, mObservacao.trim()].filter(Boolean).join('\n') || null
+    const { error } = await supabase
+      .from('despesas')
+      .update({ anexo_url: mAnexo, valor: valorNum, vencimento: mVencimento || alvo.vencimento, observacao: obs })
+      .eq('id', alvo.id)
+      .is('anexo_url', null)
+    setMSalvando(false)
+    if (error) {
+      setMErro('Erro ao vincular. Tente novamente.')
+      return
+    }
+    fecharModal(true)
+    window.location.href = '/admin/financeiro/contabilidade'
+  }
 
   async function abrirAnexo(path: string) {
     const r = await fetch(`/api/admin/financeiro/boleto?path=${encodeURIComponent(path)}`, { headers: { Authorization: `Bearer ${await tokenAtual()}` } })
@@ -1212,6 +1251,38 @@ export default function ContasAPagarPage() {
                 >
                   <Paperclip size={14} /> Abrir arquivo anexado
                 </button>
+              )}
+
+              {!editando && mOrigem === 'contabilidade' && candidatasVinculo.length > 0 && (
+                <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">
+                  <div className="mb-2 font-semibold">Essa conta já está lançada?</div>
+                  <p className="mb-2 text-xs text-sky-800">
+                    Vincular põe o PDF na despesa escolhida e troca o valor e o vencimento pelos que estão aqui embaixo. Não cria outra despesa.
+                  </p>
+                  <div className="flex gap-2">
+                    <select
+                      value={mVinculo}
+                      onChange={(e) => setMVinculo(e.target.value)}
+                      className="min-w-0 flex-1 rounded-lg border border-sky-200 bg-white px-2 py-2 text-sm text-gray-900"
+                    >
+                      <option value="">Escolha a despesa…</option>
+                      {candidatasVinculo.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.descricao} · {fmtBRL(Number(d.valor))} · vence {fmtData(d.vencimento)}
+                          {d.origem === 'recorrente' ? ' · recorrente' : ''}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={vincularExistente}
+                      disabled={!mVinculo || mSalvando}
+                      className="rounded-lg bg-sky-600 px-3 py-2 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-50"
+                    >
+                      Vincular
+                    </button>
+                  </div>
+                </div>
               )}
 
               <div>
