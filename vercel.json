@@ -12,6 +12,7 @@
     { "path": "/api/coaches/encerrar-vencidos", "schedule": "5 3 * * *" },
     { "path": "/api/noshow/cobrar-automatico", "schedule": "0 1 * * *" },
     { "path": "/api/nfeio/automatico", "schedule": "*/10 * * * *" },
-    { "path": "/api/btg/renovar", "schedule": "0 9 * * *" }
+    { "path": "/api/btg/renovar", "schedule": "0 9 * * *" },
+    { "path": "/api/contabilidade/zen-sync", "schedule": "0 10 * * *" }
   ]
 }
