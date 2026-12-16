@@ -135,7 +135,7 @@ export default function CardTarefas() {
             const lista = urgentes.filter((u) => u.grupo === g)
             if (lista.length > MAX_POR_GRUPO) {
               return (
-                <Link key={g} href="/admin/rh/pendencias" className="flex items-center gap-2 py-1.5 text-sm text-gray-900 hover:underline">
+                <Link key={g} href={g === 'contabilidade' ? lista[0].link : '/admin/rh/pendencias'} className="flex items-center gap-2 py-1.5 text-sm text-gray-900 hover:underline">
                   <span className="w-1.5 h-1.5 rounded-full bg-red-500 flex-shrink-0" />
                   <span className="flex-1 min-w-0">{GRUPO_LABEL[g]}: {lista.length} pendências</span>
                   <ChevronRight size={14} className="text-red-300 flex-shrink-0" />
