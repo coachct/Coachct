@@ -24,6 +24,25 @@ const EMPRESA_LABEL: Record<string, string> = {
 }
 
 async function marcarLancados(supabase: ReturnType<typeof supabaseAdmin>) {
+  // Despesa excluída: o documento volta para "a conferir" (se nenhuma outra despesa usa o PDF).
+  const { data: lancados } = await supabase
+    .from('contabilidade_documentos')
+    .select('id, anexo_path')
+    .eq('situacao', 'lancado')
+    .like('anexo_path', 'zen/%')
+  const pathsL = (lancados || []).map((d: any) => d.anexo_path as string)
+  if (pathsL.length) {
+    const { data: vivas } = await supabase.from('despesas').select('id, anexo_url').in('anexo_url', pathsL).is('excluido_em', null)
+    for (const doc of lancados || []) {
+      const viva = (vivas || []).find((v: any) => v.anexo_url === doc.anexo_path)
+      if (!viva) {
+        await supabase.from('contabilidade_documentos')
+          .update({ situacao: 'novo', despesa_id: null, tratado_por: null, tratado_em: null })
+          .eq('id', doc.id).eq('situacao', 'lancado')
+      }
+    }
+  }
+
   const { data: abertos } = await supabase
     .from('contabilidade_documentos')
     .select('id, anexo_path')

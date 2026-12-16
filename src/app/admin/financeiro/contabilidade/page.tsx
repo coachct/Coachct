@@ -245,7 +245,8 @@ export default function ContabilidadePage() {
                         {d.situacao === 'lancado' && (
                           <>
                             <span className={`${btn} bg-green-50 text-green-700`}>
-                              <CheckCircle2 size={14} /> Lançado {d.tratado_em ? `em ${fmtData(d.tratado_em)}` : ''}
+                              <CheckCircle2 size={14} /> Lançado{' '}
+                              {d.tratado_em ? `em ${new Date(d.tratado_em).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}` : ''}
                             </span>
                             {d.anexo_path && (
                               <a
