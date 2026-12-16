@@ -1,6 +1,6 @@
 // src/lib/contratos/termo-wellhub-totalpass.ts
 
-export const VERSAO_TERMO_WELLHUB_TOTALPASS = 'v1.3'
+export const VERSAO_TERMO_WELLHUB_TOTALPASS = 'v1.4'
 
 export const TEXTO_TERMO_WELLHUB_TOTALPASS = `**JUST CT — TERMO DE ADESÃO — WELLHUB / TOTALPASS**
 
@@ -67,6 +67,8 @@ Para as modalidades e aulas que exigem pré-reserva de posição ou horário, o 
 8.4 O check-in pelo Wellhub ou TotalPass somente será considerado válido quando realizado na chegada ao Studio e dentro da janela de horário da atividade reservada: para as aulas do JustClub, de 1 (uma) hora antes do início até 1 (uma) hora após o término da aula; para o Coach CT, de 3 (três) horas antes até 2 (duas) horas após o horário agendado.
 
 8.5 O check-in realizado fora dessa janela, em outro horário, período ou data, não será vinculado à reserva, não comprova o comparecimento e não afasta a caracterização de no-show nem a multa prevista nesta cláusula, ainda que o aplicativo parceiro o exiba como "realizado".
+
+8.6 Ao cadastrar um cartão em sua conta, o cliente autoriza a Just CT a debitar nesse cartão, ou no que vier a substituí-lo, o valor da multa de no-show prevista nesta cláusula, sem necessidade de nova confirmação a cada cobrança.
 
 **9. SERVIÇO COACH CT**
 
