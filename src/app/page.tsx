@@ -165,7 +165,7 @@ export default function LandingPage() {
         {/* Queima Ceia — treino de 25/12: arte larga no computador, estreita no celular */}
         <div style={{ maxWidth: 1100, margin: '0 auto', padding: '2rem 2.5rem 1rem' }} className="hybrid-breve-wrap">
           <picture>
-            <source media="(max-width: 768px)" srcSet="/queima-ceia-mobile.webp" width={1086} height={1448} />
+            <source media="(max-width: 768px)" srcSet="/queima-ceia-mobile.webp" width={1024} height={1536} />
             <img
               src="/queima-ceia-desktop.webp"
               alt="Pode comer seu chocotone à vontade. A gente não vai te deixar na mão. 25/12 é noix! Queima Ceia — Running & Hybrid, 25/12 às 10h. Reservas somente com treino avulso."
