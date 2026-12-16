@@ -28,7 +28,7 @@ export default function RhPendenciasPage() {
     ;(async () => {
       try {
         const { data } = await supabase.auth.getSession()
-        const r = await fetch('/api/rh/pendencias', { headers: { Authorization: `Bearer ${data.session?.access_token || ''}` } })
+        const r = await fetch('/api/rh/pendencias', { cache: 'no-store', headers: { Authorization: `Bearer ${data.session?.access_token || ''}` } })
         const j = await r.json().catch(() => ({}))
         if (!r.ok) throw new Error(j.error || 'erro')
         setItens(j.itens || [])

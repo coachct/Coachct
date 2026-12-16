@@ -15,7 +15,8 @@ export async function GET(req: NextRequest) {
     const itens = await calcularPendencias(supabase)
     // Contas da contabilidade (Zen) ainda não lançadas: só no login do Ricardo (pedido dele, 16/12).
     if (userId === DONO_USER_ID) itens.push(...(await pendenciasContabilidade(supabase).catch(() => [])))
-    return NextResponse.json({ itens })
+    // Sem cache: a lista muda assim que o cadastro muda (16/12: lista velha depois de trocar cargo).
+    return NextResponse.json({ itens }, { headers: { 'Cache-Control': 'no-store, max-age=0' } })
   } catch (e: any) {
     console.error('[rh/pendencias]', e?.message)
     return NextResponse.json({ error: 'Não foi possível calcular as pendências.' }, { status: 500 })

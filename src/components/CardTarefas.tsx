@@ -50,7 +50,7 @@ export default function CardTarefas() {
     ;(async () => {
       try {
         const { data: s } = await supabase.auth.getSession()
-        const r = await fetch('/api/rh/pendencias', { headers: { Authorization: `Bearer ${s.session?.access_token || ''}` } })
+        const r = await fetch('/api/rh/pendencias', { cache: 'no-store', headers: { Authorization: `Bearer ${s.session?.access_token || ''}` } })
         if (!r.ok) return
         const j = await r.json()
         setUrgentes(((j.itens || []) as Pendencia[]).filter((i) => i.urgente))
