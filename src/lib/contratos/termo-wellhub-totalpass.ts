@@ -2,6 +2,10 @@
 
 export const VERSAO_TERMO_WELLHUB_TOTALPASS = 'v1.4'
 
+// Trecho da cláusula 8.6 (débito da multa no cartão). As telas de reserva pedem
+// novo aceite a quem não tem um termo gravado com ele. Mantenha igual ao texto abaixo.
+export const TRECHO_TERMO_VIGENTE = '8.6 Ao cadastrar um cartão em sua conta'
+
 export const TEXTO_TERMO_WELLHUB_TOTALPASS = `**JUST CT — TERMO DE ADESÃO — WELLHUB / TOTALPASS**
 
 *Pelo presente Termo, o cliente adere aos serviços da Just CT nas condições abaixo descritas.*

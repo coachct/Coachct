@@ -10,7 +10,7 @@ import { escalaFdsValida } from '@/lib/escala-fds-valida'
 import { dashboardDoRole } from '@/lib/auth-redirect'
 import { filaEncerrada } from '@/lib/tempo'
 import { mensagemTravaApp } from '@/lib/utils'
-import { TEXTO_TERMO_WELLHUB_TOTALPASS, VERSAO_TERMO_WELLHUB_TOTALPASS } from '@/lib/contratos/termo-wellhub-totalpass'
+import { TEXTO_TERMO_WELLHUB_TOTALPASS, VERSAO_TERMO_WELLHUB_TOTALPASS, TRECHO_TERMO_VIGENTE } from '@/lib/contratos/termo-wellhub-totalpass'
 import SiteHeader from '@/components/SiteHeader'
 import ModalTelefone from '@/components/ModalTelefone'
 import CompraCreditoExtra, { type CreditoExtraStatus } from '@/components/CompraCreditoExtra'
@@ -336,7 +336,7 @@ export default function AgendarPage() {
       setContratoAssinado((count || 0) > 0)
       const { count: countParceiro } = await supabase.from('agendamentos').select('*', { count: 'exact', head: true }).eq('cliente_id', data.id).or('tipo_credito.ilike.wellhub*,tipo_credito.ilike.totalpass*')
       setJaUsouParceiro((countParceiro || 0) > 0)
-      const { count: countTermo } = await supabase.from('termos_aceites').select('id', { count: 'exact', head: true }).eq('cliente_id', data.id).ilike('texto_contrato', '%R$ 99,00%')
+      const { count: countTermo } = await supabase.from('termos_aceites').select('id', { count: 'exact', head: true }).eq('cliente_id', data.id).ilike('texto_contrato', `%${TRECHO_TERMO_VIGENTE}%`)
       setTermoCtAssinado((countTermo || 0) > 0)
       setNotifFila('email')
     }

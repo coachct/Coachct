@@ -2,7 +2,7 @@
 // Termo de Adesão Wellhub / TotalPass (v1.4 — no-show R$ 99,00 Coach CT e
 // R$ 49,90 JustClub). Usado nas telas de reserva das Clubs (/aulas e /mapa):
 // quem reserva ou entra na fila com crédito de parceiro e ainda não tem um
-// aceite gravado com a cláusula dos R$ 49,90 assina aqui antes de seguir.
+// aceite gravado com a cláusula 8.6 assina aqui antes de seguir.
 // Grava em termos_aceites o texto inteiro, a versão e o navegador.
 import { useState } from 'react'
 import { createClient } from '@/lib/supabase'

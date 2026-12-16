@@ -8,6 +8,7 @@ import SiteHeader from '@/components/SiteHeader'
 import AvisoUnidade, { AvisoPopupPinheiros, AvisoPopupVilaOlimpia } from '@/components/AvisoUnidade'
 import ModalTelefone from '@/components/ModalTelefone'
 import ModalTermoApps from '@/components/ModalTermoApps'
+import { TRECHO_TERMO_VIGENTE } from '@/lib/contratos/termo-wellhub-totalpass'
 import EnqueteHorario from '@/components/EnqueteHorario'
 import CamposClassPass, { CLASSPASS_VAZIO, classPassFaltando, classPassPayload } from '@/components/CamposClassPass'
 import { enqueteDoHorario } from '@/lib/enquete-horario'
@@ -419,11 +420,11 @@ function AulasPageInner() {
         .eq('cliente_id', data.id)
         .or('tipo_credito.ilike.wellhub*,tipo_credito.ilike.totalpass*')
       setJaUsouParceiroClub((countParceiro || 0) > 0)
-      // Termo v1.2 (no-show R$ 49,90 nas Clubs): quem ainda não tem aceite gravado
+      // Termo v1.4 (débito da multa no cartão): quem ainda não tem aceite gravado
       // com essa cláusula assina na próxima reserva/fila com crédito de parceiro.
       const { count: countTermo } = await supabase.from('termos_aceites')
         .select('id', { count: 'exact', head: true })
-        .eq('cliente_id', data.id).ilike('texto_contrato', '%49,90%')
+        .eq('cliente_id', data.id).ilike('texto_contrato', `%${TRECHO_TERMO_VIGENTE}%`)
       setTermoClubAssinado((countTermo || 0) > 0)
       // Conta ClassPass agenda por terceiros: não tem plano próprio pra informar
       if (!data.is_classpass) appsComPlanoInformado(supabase, data.id).then(setAppsPlanoInformado)
