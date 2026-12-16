@@ -7,6 +7,9 @@ import { DONO_USER_ID } from '@/lib/dono'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
+// Sem isso o Next guarda no Data Cache as consultas do supabase-js (fetch) e a lista
+// fica velha mesmo com o banco certo — 16/12: coaches trocados p/ professor seguiam aqui.
+export const fetchCache = 'force-no-store'
 
 export async function GET(req: NextRequest) {
   try {

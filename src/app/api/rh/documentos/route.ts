@@ -15,6 +15,8 @@ import {
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
+// Sem isso o Next guarda as consultas do supabase-js no Data Cache e a lista fica velha.
+export const fetchCache = 'force-no-store'
 
 const VALIDADE_LINK_DIAS = 30
 
