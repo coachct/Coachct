@@ -51,12 +51,14 @@ const ORIGEM_LABEL: Record<string, string> = {
   recorrente: 'Recorrente',
   coach: 'Coach',
   contabilidade: 'Contabilidade',
+  coordenacao: 'Coordenação',
 }
 const ORIGEM_BADGE: Record<string, string> = {
   manual: 'bg-gray-100 text-gray-600',
   recorrente: 'bg-purple-100 text-purple-700',
   coach: 'bg-pink-100 text-pink-700',
   contabilidade: 'bg-sky-100 text-sky-700',
+  coordenacao: 'bg-amber-100 text-amber-700',
 }
 
 function hojeLocalStr(): string {

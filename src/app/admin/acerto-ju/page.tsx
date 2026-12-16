@@ -1,7 +1,8 @@
 'use client'
 // Acerto mensal da Ju — tela EXCLUSIVA do Ricardo (17/11/2026).
 // A conta e a regra do acordo vivem na RPC acerto_ju, que só responde ao login
-// dele; aqui é só exibição. Só cálculo: não lança despesa nem conta a pagar.
+// dele. O botão "Gerar despesa" (16/12/2026) lança no Contas a Pagar uma
+// despesa por unidade (RPC acerto_ju_gerar_despesa, origem 'coordenacao').
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
@@ -49,6 +50,43 @@ export default function AcertoJuPage() {
   const [dados, setDados] = useState<Acerto | null>(null)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState<string | null>(null)
+  const [despesaGerada, setDespesaGerada] = useState(false)
+  const [gerando, setGerando] = useState(false)
+  const [msgDespesa, setMsgDespesa] = useState<string | null>(null)
+
+  const competencia = `${ano}-${String(mes).padStart(2, '0')}-01`
+
+  useEffect(() => {
+    if (authLoading || !ehDono) return
+    let cancelado = false
+    setMsgDespesa(null)
+    supabase.rpc('acerto_ju_despesa_gerada', { p_competencia: competencia })
+      .then(({ data }) => { if (!cancelado) setDespesaGerada(data === true) })
+    return () => { cancelado = true }
+  }, [authLoading, ehDono, competencia])
+
+  async function gerarDespesa() {
+    if (!dados || gerando || despesaGerada) return
+    const aviso = dados.faltando.length > 0
+      ? `\n\nAtenção: mês incompleto (falta ${dados.faltando.join(', ')}).`
+      : ''
+    if (!confirm(`Gerar no Contas a Pagar ${dados.linhas.length} despesas (uma por unidade), total ${fmtBRL(dados.total)}?${aviso}`)) return
+    setGerando(true)
+    setMsgDespesa(null)
+    const { data, error } = await supabase.rpc('acerto_ju_gerar_despesa', { p_competencia: competencia })
+    setGerando(false)
+    if (error) {
+      if (error.message.includes('JA_GERADA')) {
+        setDespesaGerada(true)
+        setMsgDespesa('A despesa deste mês já tinha sido gerada.')
+      } else {
+        setMsgDespesa('Erro ao gerar a despesa: ' + error.message)
+      }
+      return
+    }
+    setDespesaGerada(true)
+    setMsgDespesa(`${data} despesas lançadas no Contas a Pagar.`)
+  }
 
   useEffect(() => {
     if (authLoading) return
@@ -181,6 +219,20 @@ export default function AcertoJuPage() {
             <div className="flex justify-between items-baseline border-t border-gray-100 pt-3 mt-1">
               <span className="font-semibold text-gray-900">Total a pagar</span>
               <span className="text-2xl font-bold text-gray-900 tabular-nums">{fmtBRL(dados.total)}</span>
+            </div>
+            <div className="flex items-center justify-end gap-3 pt-3">
+              {msgDespesa && <span className="text-sm text-gray-600">{msgDespesa}</span>}
+              {despesaGerada ? (
+                <span className="text-sm font-medium text-green-700">✓ Despesa gerada</span>
+              ) : (
+                <button
+                  onClick={gerarDespesa}
+                  disabled={gerando || dados.total <= 0}
+                  className="bg-gray-900 text-white text-sm font-medium rounded-lg px-4 py-2 disabled:opacity-50"
+                >
+                  {gerando ? 'Gerando…' : 'Gerar despesa'}
+                </button>
+              )}
             </div>
           </div>
         </>
