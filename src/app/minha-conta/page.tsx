@@ -1231,6 +1231,9 @@ export default function MinhaContaPage() {
             ABA INÍCIO — próximo treino, saldo, atalhos e ofertas
         ══════════════════════════════════════════ */}
         {aba==='inicio' && (<>
+          {/* Retrospectiva em destaque, antes de tudo — o banco decide quem vê */}
+          <RetrospectivaCard soDestaque />
+
           <div style={{marginBottom:'1.75rem'}}>
             <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:'0.75rem'}}>
               <div style={secLabel}>Próximos treinos</div>

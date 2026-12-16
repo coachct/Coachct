@@ -6,9 +6,10 @@ import { horasDe, type Retrospectiva } from '@/lib/retrospectiva-arte'
 
 const BEBAS = "'Bebas Neue', sans-serif"
 
-// Chamada da retrospectiva na aba Perfil. Quem decide quem vê é o banco
+// Chamada da retrospectiva: destaque na entrada (aba Início, soDestaque) e
+// completa, com os números, na aba Perfil. Quem decide quem vê é o banco
 // (supabase/retrospectiva-aluno.sql): sem liberação vem null e nada aparece.
-export default function RetrospectivaCard() {
+export default function RetrospectivaCard({ soDestaque = false }: { soDestaque?: boolean }) {
   const [d, setD] = useState<Retrospectiva | null>(null)
 
   useEffect(() => {
@@ -27,8 +28,8 @@ export default function RetrospectivaCard() {
   ]
 
   return (
-    <div style={{ marginBottom: '2rem' }}>
-      <section style={{ background: '#151515', borderRadius: 14, padding: '22px 20px', marginBottom: 24 }}>
+    <div style={{ marginBottom: soDestaque ? '1.75rem' : '2rem' }}>
+      <section style={{ background: '#151515', borderRadius: 14, padding: '22px 20px', marginBottom: soDestaque ? 0 : 24 }}>
         <div style={{ display: 'flex', gap: 18, alignItems: 'center', marginBottom: 18 }}>
           <MiniAnilha d={d} />
           <div>
@@ -40,6 +41,7 @@ export default function RetrospectivaCard() {
           Ver e postar
         </Link>
       </section>
+      {!soDestaque && <>
       <h2 style={{ fontFamily: BEBAS, fontWeight: 400, fontSize: 26, lineHeight: 1, color: '#fff', marginBottom: 14 }}>Seus números</h2>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
         {numeros.map(([n, t]) => (
@@ -50,6 +52,7 @@ export default function RetrospectivaCard() {
         ))}
       </div>
       <div style={{ fontSize: 13, color: '#b5b5b5', marginTop: 14 }}>Atualiza sozinho a cada aula com presença.</div>
+      </>}
     </div>
   )
 }
