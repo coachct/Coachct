@@ -537,6 +537,12 @@ export default function ContasAPagarPage() {
       const avisos: string[] = [
         `Documento da contabilidade: "${doc.titulo}"${doc.competencia ? ` (competência ${doc.competencia} no Zen)` : ''}.`,
       ]
+      const vLido = j.dados?.vencimento
+      if (j.lido && doc.vencimento && vLido && vLido !== doc.vencimento) {
+        avisos.push(
+          `Atenção: no Zen o prazo está ${fmtData(doc.vencimento)}, mas a guia diz ${fmtData(vLido)}. Ficou o da guia; confira no PDF.`
+        )
+      }
       if (!j.lido) {
         setMLeitura([...avisos, j.aviso].join(' '))
         return
@@ -565,16 +571,23 @@ export default function ContasAPagarPage() {
   }, [carregando])
 
   // Documento da contabilidade: despesas em aberto, sem anexo, vencendo até 25 dias
-  // antes/depois — a mais parecida no valor primeiro (ex.: a recorrente do DARF).
+  // antes/depois E que façam sentido — mesmo fornecedor, mesma categoria ou valor
+  // quase igual (±2%). A mais parecida no valor primeiro (ex.: a recorrente do DARF).
   const candidatasVinculo = useMemo(() => {
     if (mOrigem !== 'contabilidade' || !mVencimento) return []
     const dia = (s: string) => new Date(`${s}T12:00:00`).getTime() / 86400000
     const alvo = parseValor(mValor)
     return despesas
       .filter((d) => !d.pago && !d.anexo_url && d.vencimento && Math.abs(dia(d.vencimento) - dia(mVencimento)) <= 25)
+      .filter(
+        (d) =>
+          (mFornecedor && d.fornecedor_id === mFornecedor) ||
+          (mCategoria && d.categoria_id === mCategoria) ||
+          (alvo > 0 && Math.abs(Number(d.valor) - alvo) <= alvo * 0.02)
+      )
       .sort((a, b) => Math.abs(Number(a.valor) - alvo) - Math.abs(Number(b.valor) - alvo))
       .slice(0, 8)
-  }, [mOrigem, mVencimento, mValor, despesas])
+  }, [mOrigem, mVencimento, mValor, mFornecedor, mCategoria, despesas])
 
   async function vincularExistente() {
     const alvo = despesas.find((d) => d.id === mVinculo)
