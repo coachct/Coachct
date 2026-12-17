@@ -14,7 +14,9 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 )
 
-const EVENTOS = ['visita', 'clique_banner', 'ver_pacotes', 'checkout', 'compra']
+// barrado_so_avulso: cliente logado clicou para reservar aula exclusiva de Treino Avulso
+// (ex.: Hybrid 25/12) e o site barrou. Só para consulta (Ricardo, 17/12/2026).
+const EVENTOS = ['visita', 'clique_banner', 'ver_pacotes', 'checkout', 'compra', 'barrado_so_avulso']
 
 // Corta texto solto que chega do navegador: evita lixo e campo gigante no banco.
 function texto(v: any, max = 200): string | null {

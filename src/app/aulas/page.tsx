@@ -239,6 +239,19 @@ function AulasPageInner() {
     if (!libera || Date.now() >= new Date(libera).getTime()) return false
     // Janela que só libera depois do dia da aula = aula exclusiva de Treino Avulso (ex.: Hybrid 25/12, desde 16/12)
     const exclusiva = !!oc?.data && new Date(libera).getTime() >= new Date(oc.data + 'T00:00:00-03:00').getTime()
+    // Registro silencioso de quem foi barrado na aula só Treino Avulso (consulta do Ricardo). Falha calada.
+    if (prefSoAvulso[oc?.id]) {
+      try {
+        fetch('/api/track', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+          body: JSON.stringify({
+            evento: 'barrado_so_avulso', sessao_id: String(cliente?.id || user?.id || 'anon'),
+            cliente_id: cliente?.id, pagina: `ocorrencia:${oc.id}`, campanha: oc.data,
+            dispositivo: typeof window !== 'undefined' && window.innerWidth < 768 ? 'mobile' : 'desktop',
+          }),
+        }).catch(() => {})
+      } catch {}
+    }
     setModalPreferencia(prefSoAvulso[oc?.id]
       ? (exclusiva
           ? 'Esta aula é exclusiva para reservas com o produto "Treino Avulso".'
