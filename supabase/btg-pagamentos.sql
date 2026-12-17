@@ -31,3 +31,8 @@ create unique index if not exists btg_pagamentos_despesa_viva_uniq
 create index if not exists btg_pagamentos_data_idx on public.btg_pagamentos (ambiente, data_pagamento);
 
 alter table public.btg_pagamentos enable row level security;
+
+-- 17/12/2026: status cru do BTG (CREATED, CONFIRMED, FAILED...) e hora da última consulta.
+-- A rotina /api/btg/status-pagamentos consulta os envios vivos e dá baixa na despesa no CONFIRMED.
+alter table public.btg_pagamentos add column if not exists btg_status text,
+  add column if not exists consultado_em timestamptz;

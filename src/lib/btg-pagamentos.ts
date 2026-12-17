@@ -316,3 +316,62 @@ export async function enviarLote(
   }
   return res
 }
+
+// ---------------------------------------------------------------------------
+// Baixa automática (17/12/2026). Status do BTG (ficha técnica Banking - Payments):
+// CREATED, SCHEDULED, ADJOURNED, PROCESSED = ainda andando; CONFIRMED = débito feito
+// (ainda pode ser estornado); FAILED, CANCELED, REVERTED = fechado, não volta.
+// Só o CONFIRMED marca a despesa como paga. REVERTED desfaz a baixa que nós demos.
+const FECHA: Record<string, 'falhou' | 'cancelado'> = { FAILED: 'falhou', CANCELED: 'cancelado', REVERTED: 'falhou' }
+
+export type ResultadoStatus = { consultados: number; pagos: number; fechados: number; erros: string[] }
+
+export async function atualizarStatusPagamentos(supabase: SupabaseClient): Promise<ResultadoStatus> {
+  const res: ResultadoStatus = { consultados: 0, pagos: 0, fechados: 0, erros: [] }
+  const desde = new Date(Date.now() - 15 * 86400000).toISOString()
+  // Vivos, mais os confirmados recentes (para pegar estorno).
+  const { data, error } = await supabase
+    .from('btg_pagamentos')
+    .select('id, despesa_id, status, payment_id, btg_status, data_pagamento')
+    .eq('ambiente', ambienteBTG())
+    .not('payment_id', 'is', null)
+    .or(`status.in.(enviado,aprovado),and(status.eq.confirmado,enviado_em.gte.${desde})`)
+    .limit(200)
+  if (error) throw new Error(error.message)
+
+  for (const p of (data || []) as { id: string; despesa_id: string; status: string; payment_id: string; btg_status: string | null; data_pagamento: string | null }[]) {
+    let st = ''
+    try {
+      const r = await chamarBTG(supabase, 'GET', `/${empresaBTG()}/banking/payments/${p.payment_id}`)
+      if (r.status >= 400) throw new Error(`HTTP ${r.status}`)
+      const b = (r.corpo || {}) as Record<string, any>
+      const o = Array.isArray(b.data) ? b.data[0] : b.data && typeof b.data === 'object' ? b.data : b
+      st = String(o?.status || '').toUpperCase()
+    } catch (e) {
+      res.erros.push(`${p.payment_id}: ${e instanceof Error ? e.message : 'erro'}`)
+      continue
+    }
+    res.consultados++
+    if (!st) continue
+
+    let novo = p.status
+    if (st === 'CONFIRMED') novo = 'confirmado'
+    else if (FECHA[st]) novo = FECHA[st]
+    const agora = new Date().toISOString()
+    await supabase.from('btg_pagamentos')
+      .update({ btg_status: st, consultado_em: agora, ...(novo !== p.status ? { status: novo, atualizado_em: agora } : {}) })
+      .eq('id', p.id)
+
+    if (novo === 'confirmado' && p.status !== 'confirmado') {
+      const { data: d } = await supabase.from('despesas')
+        .update({ pago: true, pago_em: hojeSP() })
+        .eq('id', p.despesa_id).eq('pago', false).select('id')
+      if (d?.length) res.pagos++
+    } else if (st === 'REVERTED' && p.status === 'confirmado') {
+      // Estornado depois de confirmado: a despesa volta a ficar em aberto.
+      await supabase.from('despesas').update({ pago: false, pago_em: null }).eq('id', p.despesa_id)
+      res.fechados++
+    } else if (FECHA[st] && p.status !== novo) res.fechados++
+  }
+  return res
+}

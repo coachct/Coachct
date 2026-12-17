@@ -65,6 +65,7 @@ export default function PagamentosDoDiaPage() {
   const [confirmando, setConfirmando] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null)
+  const [consultando, setConsultando] = useState(false)
 
   const auth = useCallback(async () => {
     const { data: s } = await supabase.auth.getSession()
@@ -137,6 +138,29 @@ export default function PagamentosDoDiaPage() {
     }
   }
 
+  // A rotina roda sozinha a cada 10 min; o botão só adianta.
+  async function consultarBTG() {
+    setConsultando(true)
+    setMsg(null)
+    try {
+      const r = await fetch('/api/btg/status-pagamentos', { method: 'POST', headers: await auth() })
+      const j = await r.json()
+      if (!r.ok || j.ok === false) throw new Error(j.erro || j.error || 'Falha ao consultar o BTG.')
+      if (j.pulado) setMsg({ ok: false, texto: `Não consultei: ${j.pulado}.` })
+      else {
+        const partes = [`${j.consultados} consultado(s)`, `${j.pagos} baixado(s) como pago`]
+        if (j.fechados) partes.push(`${j.fechados} com falha, cancelado ou estornado`)
+        if (j.erros?.length) partes.push(`${j.erros.length} sem resposta`)
+        setMsg({ ok: !j.erros?.length, texto: partes.join(' · ') + '.' })
+      }
+      await carregar()
+    } catch (e) {
+      setMsg({ ok: false, texto: e instanceof Error ? e.message : 'Falha ao consultar o BTG.' })
+    } finally {
+      setConsultando(false)
+    }
+  }
+
   if (carregandoAuth) {
     return (
       <div className="flex items-center justify-center gap-2 py-16 text-gray-500">
@@ -164,7 +188,7 @@ export default function PagamentosDoDiaPage() {
               )}
             </h1>
             <p className="text-sm text-gray-500">
-              O que vence no dia, com o Pix de cada um. O lote vai para o BTG e só sai depois de aprovado no app do BTG.
+              O que vence no dia, com o Pix de cada um. O lote vai para o BTG e só sai depois de aprovado no app do BTG. Quando o BTG confirma, a despesa é baixada como paga sozinha.
             </p>
           </div>
         </div>
@@ -178,6 +202,15 @@ export default function PagamentosDoDiaPage() {
           <span className="ml-auto text-sm text-gray-600">
             {linhas.length} despesa(s) · {brl(totalDia)}
           </span>
+          <button
+            onClick={consultarBTG}
+            disabled={consultando || !res?.btgConectado}
+            title="Consulta no BTG os Pix enviados e dá baixa nos que foram pagos. Também roda sozinho a cada 10 minutos."
+            className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+          >
+            {consultando && <Loader2 size={14} className="animate-spin" />}
+            Atualizar status do BTG
+          </button>
         </div>
 
         {res && !res.btgConectado && (
