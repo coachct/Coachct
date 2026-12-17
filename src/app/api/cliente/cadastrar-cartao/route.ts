@@ -318,7 +318,10 @@ export async function POST(req: NextRequest) {
         // Se a mesma falta já tem pendência paga, venda registrada ou foi cobrada nesta
         // rodada, cancela esta pendência em vez de cobrar de novo (caso Andrea Mari, 21/10/2026).
         const refFalta = matchReserva?.[1] || matchAg?.[1] || null
-        if (refFalta) {
+        // Pendência de chargeback: a venda original da multa continua no banco, mas o
+        // dinheiro voltou para o cliente na contestação — não pode ser tratada como quitada.
+        const ehChargeback = /chargeback/i.test(pend.observacao || '')
+        if (refFalta && !ehChargeback) {
           let quitada = faltasQuitadas.has(refFalta)
           if (!quitada) {
             const [{ data: pendPaga }, { data: vendaFalta }] = await Promise.all([

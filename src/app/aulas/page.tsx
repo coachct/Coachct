@@ -17,6 +17,7 @@ import { PINHEIROS_ID, pinheirosNoSite } from '@/lib/pinheiros'
 import AvisoCancelamento from '@/components/AvisoCancelamento'
 import { mensagemTravaApp, MSG_PREFERENCIA_FREQUENTES, TEXTO_SEM_CANCELAMENTO } from '@/lib/utils'
 import ModalPlanoParceiro from '@/components/ModalPlanoParceiro'
+import PopupSuspensaoChargeback from '@/components/PopupSuspensaoChargeback'
 import { appDoTipoCredito, appsComPlanoInformado, gravarPlanoParceiro, type AppParceiro } from '@/lib/plano-parceiro'
 
 function useIsMobile() {
@@ -817,6 +818,8 @@ function AulasPageInner() {
             )}
           </div>
         </div>
+
+        {user && <PopupSuspensaoChargeback cliente={cliente} cobrancas={cobrancasPend} />}
 
         {user && cliente?.bloqueado && cobrancasPend.length > 0 && (
           <div style={{ background:'#1a0000', border:'2px solid #ff4444', borderRadius:16, padding:'1.5rem', marginBottom:'1.5rem' }}>

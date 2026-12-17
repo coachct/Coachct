@@ -12,6 +12,7 @@ import AppProCard from '@/components/AppProCard'
 import ClubExtraCard from '@/components/ClubExtraCard'
 import AvisoCoachAusente from '@/components/AvisoCoachAusente'
 import RetrospectivaCard from '@/components/RetrospectivaCard'
+import PopupSuspensaoChargeback from '@/components/PopupSuspensaoChargeback'
 import { numerarTreinosDoMes, PLANOS_SEM_TETO, poolReservaClub } from '@/lib/treinos-numero'
 import { temPlanoProAtivo } from '@/lib/planoPro'
 import { TEXTO_SEM_CANCELAMENTO } from '@/lib/utils'
@@ -1154,6 +1155,8 @@ export default function MinhaContaPage() {
           </div>
           <div style={{fontSize:13,color:'#555',marginTop:3}}>Área do aluno</div>
         </div>
+
+        <PopupSuspensaoChargeback cliente={cliente} cobrancas={cobrancasPendentes} />
 
         {/* ── BANNER BLOQUEIO ── */}
         {estaBloqueado && (
