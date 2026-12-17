@@ -34,6 +34,12 @@ const VIVOS = ['enviado', 'aprovado', 'confirmado']
 
 const so = (s: string | null | undefined) => (s || '').replace(/\D/g, '')
 
+/** Texto livre aceito pelo BTG: sem acentos nem símbolos, até 50 caracteres. */
+function textoBTG(s: string): string {
+  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Za-z0-9 .,\-/()]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 50).trim()
+}
+
 /** Chave no formato que o Pix espera. */
 export function normalizarChave(chave: string, tipo: string | null): string {
   const c = chave.trim()
@@ -238,7 +244,9 @@ export async function enviarLote(
           key: { value: r.pix_chave },
         },
         description: 'Just Club & CT',
-        internalDescription: (desc.get(r.despesa_id) || 'Pagamento').slice(0, 140),
+        // Produção recusa "invalid-json-schema-field" com travessão/acentos/R$ (17/12/2026):
+        // só letras sem acento, números e pontuação simples, até 50 caracteres.
+        internalDescription: textoBTG(desc.get(r.despesa_id) || '') || 'Pagamento',
         amount: Number(r.valor.toFixed(2)),
         debitParty: debito,
         paymentDate: hoje,
