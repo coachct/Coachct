@@ -48,7 +48,9 @@ export default function AvaliacoesPage() {
   const [unidades, setUnidades] = useState<any[]>([])
   const coachesInativos = useRef<Set<string>>(new Set())
 
-  const [fUnidade, setFUnidade] = useState('')
+  // Local: Club (todas as aulas do JustClub) ou CT (Coach CT). Pinheiros fechou, então não filtra mais por unidade.
+  const [fLocal, setFLocal] = useState<'' | 'club' | 'ct'>('')
+  const [fTipo, setFTipo] = useState('')
   const [fCoach, setFCoach] = useState('')
   const [fInicio, setFInicio] = useState('')
   const [fFim, setFFim] = useState('')
@@ -57,7 +59,7 @@ export default function AvaliacoesPage() {
   // Quantas linhas a tabela desenha (os KPIs continuam sobre o filtro inteiro)
   const LOTE = 200
   const [verMax, setVerMax] = useState(LOTE)
-  useEffect(() => { setVerMax(LOTE) }, [fUnidade, fCoach, fInicio, fFim, fOrdem])
+  useEffect(() => { setVerMax(LOTE) }, [fLocal, fTipo, fCoach, fInicio, fFim, fOrdem])
 
   // Drawer de histórico por aluno
   const [drawerCliente, setDrawerCliente] = useState<{ id: string; nome: string } | null>(null)
@@ -176,9 +178,16 @@ export default function AvaliacoesPage() {
   avaliacoes.forEach(a => { if (a.coach_id && a.coach_nome) coachesMap[a.coach_id] = a.coach_nome })
   const coachesUnicos = Object.entries(coachesMap).sort((a, b) => a[1].localeCompare(b[1]))
 
+  // Tipos de aula presentes nas avaliações (pro filtro), respeitando Club/CT
+  const tiposUnicos = Array.from(new Set(avaliacoes.map(a => a.tipo_aula).filter(Boolean) as string[]))
+    .filter(t => fLocal === 'ct' ? t === 'ct' : fLocal === 'club' ? t !== 'ct' : true)
+    .sort((a, b) => tipoLabel(a).localeCompare(tipoLabel(b)))
+
   // Aplicação dos filtros
   const filtradas = avaliacoes.filter(a => {
-    if (fUnidade && a.unidade_id !== fUnidade) return false
+    if (fLocal === 'ct' && a.tipo_aula !== 'ct') return false
+    if (fLocal === 'club' && a.tipo_aula === 'ct') return false
+    if (fTipo && a.tipo_aula !== fTipo) return false
     if (fCoach && a.coach_id !== fCoach) return false
     if (fInicio && (a.data_aula || '') < fInicio) return false
     if (fFim && (a.data_aula || '') > fFim) return false
@@ -269,10 +278,27 @@ export default function AvaliacoesPage() {
       <div className="card mb-4">
         <div className="flex flex-wrap gap-3 items-end">
           <div className="flex flex-col gap-1">
-            <label className="text-xs text-gray-400 uppercase tracking-wide">Unidade</label>
-            <select className={selectCls} value={fUnidade} onChange={e => setFUnidade(e.target.value)}>
-              <option value="">Todas</option>
-              {unidades.map(u => <option key={u.id} value={u.id}>{u.nome}</option>)}
+            <label className="text-xs text-gray-400 uppercase tracking-wide">Club ou CT</label>
+            <select
+              className={selectCls}
+              value={fLocal}
+              onChange={e => {
+                const v = e.target.value as '' | 'club' | 'ct'
+                setFLocal(v)
+                // Tipo escolhido que não pertence ao novo local volta pra "Todos"
+                if (fTipo && ((v === 'ct' && fTipo !== 'ct') || (v === 'club' && fTipo === 'ct'))) setFTipo('')
+              }}
+            >
+              <option value="">Todos</option>
+              <option value="club">Club</option>
+              <option value="ct">CT</option>
+            </select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-gray-400 uppercase tracking-wide">Tipo de aula</label>
+            <select className={selectCls} value={fTipo} onChange={e => setFTipo(e.target.value)}>
+              <option value="">Todos</option>
+              {tiposUnicos.map(t => <option key={t} value={t}>{tipoLabel(t)}</option>)}
             </select>
           </div>
           <div className="flex flex-col gap-1">
@@ -297,9 +323,9 @@ export default function AvaliacoesPage() {
               <option value="aula">Data da aula</option>
             </select>
           </div>
-          {(fUnidade || fCoach || fInicio || fFim) && (
+          {(fLocal || fTipo || fCoach || fInicio || fFim) && (
             <button
-              onClick={() => { setFUnidade(''); setFCoach(''); setFInicio(''); setFFim('') }}
+              onClick={() => { setFLocal(''); setFTipo(''); setFCoach(''); setFInicio(''); setFFim('') }}
               className="text-sm text-gray-400 underline pb-2"
             >
               Limpar
