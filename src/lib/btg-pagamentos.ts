@@ -269,10 +269,16 @@ export async function enviarLote(
     }
 
     // 3) Grava o resultado de cada item.
-    const c = (corpo || {}) as { batchId?: string; error?: string; message?: string; items?: unknown[] }
-    const itensResp = Array.isArray(c.items) ? (c.items as Record<string, unknown>[]) : null
+    // Produção (17/12/2026) responde { data: [ { tags.externalId, batchId, paymentId, statusCode, ... } ] }
+    // e, no erro, { data: { errors: [ { detail } ] } }. O sandbox respondia { batchId, items }.
+    const bruto = (corpo || {}) as Record<string, any>
+    const c = (bruto.data && typeof bruto.data === 'object' ? bruto.data : bruto) as Record<string, any>
+    const lista: Record<string, unknown>[] | null = Array.isArray(c) ? c : Array.isArray(c.items) ? c.items : null
+    const detalheErro = Array.isArray(c.errors) ? c.errors.map((e: any) => e?.detail).filter(Boolean).join(' · ') : ''
     for (let k = 0; k < reservados.length; k++) {
       const r = reservados[k]
+      const porId = lista?.find((x: any) => x?.tags?.externalId === r.external_id)
+      const itensResp = lista ? { [k]: porId || lista[k] } as Record<number, Record<string, unknown>> : null
       let novoStatus = 'enviado'
       let erro: string | null = null
       if (falhaRede) {
@@ -280,10 +286,10 @@ export async function enviarLote(
         erro = `Sem resposta do BTG (conferir no app antes de reenviar): ${falhaRede}`.slice(0, 500)
       } else if (status >= 400) {
         novoStatus = 'recusado'
-        erro = String(c.error || c.message || `HTTP ${status}`).slice(0, 500)
+        erro = String(detalheErro || c.error || c.message || `HTTP ${status}`).slice(0, 500)
       } else if (itensResp && itensResp[k]) {
         const it = itensResp[k]
-        const st = Number(it.status || it.statusCode || 0)
+        const st = Number(it.statusCode || 0)
         if (st >= 400 || it.error) {
           novoStatus = 'recusado'
           erro = String(it.error || it.message || `HTTP ${st}`).slice(0, 500)
@@ -296,7 +302,7 @@ export async function enviarLote(
           status: novoStatus,
           erro,
           http_status: status || null,
-          batch_id: c.batchId ?? null,
+          batch_id: String(itensResp?.[k]?.batchId ?? (Array.isArray(c) ? '' : c.batchId ?? '')) || null,
           payment_id: pid ? String(pid) : null,
           resposta: corpo as object,
           atualizado_em: new Date().toISOString(),
