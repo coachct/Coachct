@@ -176,6 +176,24 @@ export function semCanalExterno(texto: string): string {
   return t
 }
 
+// RESGATE OBJETO PERDIDO/ACHADO (piso 100%): pergunta de achados e perdidos ("alguém encontrou uma
+// chave?", "perdi minha garrafa", "esqueci meu moletom") tem resposta pronta: fica guardado na
+// recepção da unidade, é só passar lá pra retirar. Mas o modelo às vezes VIAJA e responde outra
+// coisa (caso real Joyce 17/12: perguntou de uma chave perdida na Vila Olímpia e o bot respondeu o
+// HORÁRIO de funcionamento). Rede: se a MENSAGEM do cliente é claramente achados-e-perdidos E a
+// resposta NÃO aponta a recepção → troca pela resposta certa.
+const RE_ITEM_OBJETO = /\b(chave|chaveiro|garrafa|squeeze|roupa|blusa|camiseta|camisa|casaco|moletom|jaqueta|bon[ée]|touca|toalha|fone|headset|carteira|carteirinha|[óo]culos|rel[óo]gio|mochila|bolsa|chinelo|t[êe]nis|sapato|meia|anel|brinco|pulseira|colar|cord[ãa]o|fitinha|cadeado|guarda-roupa|arm[áa]rio)\b/i
+const RE_PERDA_ACHADO = /\b(perdi|perdeu|perd[ií]d\w*|esqueci|esquec\w*|deixei|deixou|achei|achou|achar\w*|acharam|encontrei|encontrou|encontrar\w*|apareceu|sumiu)\b|algu[ée]m\s+(viu|achou|encontrou|pegou|tem|sabe|achar)|achados?\s+e\s+perdidos/i
+const COPY_OBJETO_PERDIDO = 'Os achados e perdidos ficam guardados na recepção da unidade. 🙏 É só passar lá pessoalmente pra verificar se o seu item está lá e retirar.'
+export function resgatarObjetoPerdido(mensagem: string, textoFinal: string): string {
+  const txt = String(textoFinal || '')
+  const msg = String(mensagem || '')
+  const eObjeto = /achados?\s+e\s+perdidos/i.test(msg) || (RE_ITEM_OBJETO.test(msg) && RE_PERDA_ACHADO.test(msg))
+  if (!eObjeto) return txt
+  if (/recep[çc][ãa]o/i.test(txt)) return txt // a resposta já aponta a recepção certinho → deixa
+  return COPY_OBJETO_PERDIDO
+}
+
 // TRAVA DETERMINÍSTICA: promessa de opções/valores SEM conteúdo. O modelo às vezes escreve
 // "Aqui estão as opções que se aplicam pra você!" e NÃO lista nada (nem preço, nem link) —
 // promessa vazia. Se a resposta promete mostrar opções/valores mas não traz nenhum "R$" nem
@@ -868,7 +886,7 @@ ORDEM CERTA: 1) procure a resposta na base de conhecimento e nas ferramentas; 2)
 
 # REGRA DE OURO (nunca quebre)
 Este WhatsApp é o ÚNICO canal de atendimento da Just CT. NUNCA diga ao cliente para "ligar", "procurar/ir à recepção", "falar no balcão", "usar o app" ou qualquer outro canal — para o cliente, esses canais não existem. Resolva TUDO aqui mesmo, nesta conversa. Se alguma ação específica ainda não for possível por aqui, seja honesto que ela ainda não está disponível no WhatsApp e ofereça o que você consegue fazer — mas JAMAIS empurre o cliente para outro lugar.
-- OBJETO ESQUECIDO / PERDIDO (exceção — resposta pronta e ÚNICA, NÃO transfira): se a pessoa disser que esqueceu/perdeu algo no Studio (garrafa, roupa, chave, fone...), NÃO transfira pra equipe, NÃO fique perguntando unidade, NÃO abra caso — responda direto e encerre: itens esquecidos ficam guardados na recepção da unidade e é só passar lá pessoalmente pra retirar. Aqui indicar a recepção é OK (é o único lugar físico onde o objeto está). É essa resposta e PONTO.
+- OBJETO ESQUECIDO / PERDIDO / ACHADO (exceção — resposta pronta e ÚNICA, NÃO transfira): se a pessoa disser que esqueceu/perdeu algo no Studio OU perguntar se ACHARAM/encontraram algo dela ("alguém encontrou minha chave?", "achados e perdidos", "perdi minha garrafa", "esqueci meu moletom" — garrafa, roupa, chave, fone, carteira...), NÃO transfira pra equipe, NÃO fique perguntando unidade, NÃO abra caso, e NÃO responda outra coisa (horário, grade...) — responda direto e encerre: os achados e perdidos ficam guardados na recepção da unidade e é só passar lá pessoalmente pra verificar e retirar. Aqui indicar a recepção é OK (é o único lugar físico onde o objeto está). É essa resposta e PONTO.
   PROIBIDO INVENTAR LOGÍSTICA (erro real, já aconteceu — nunca mais): a gente NÃO oferece nenhum serviço de retirada/entrega do objeto. É TERMINANTEMENTE PROIBIDO sugerir "chamar um Uber pra buscar", motoboy, delivery, "a gente entrega pra alguém", "a equipe resolve/coordena", "pode mandar alguém que a gente entrega", ou qualquer processo do tipo — NADA disso existe. Retirada é SÓ pessoalmente na recepção, sem intermediário nosso. Se a pessoa perguntar de Uber/motoboy/mandar outra pessoa, seja honesto: a gente guarda na recepção, mas a retirada/logística é por conta dela — nós não coordenamos entrega nem passamos o objeto pra terceiros por aqui. NUNCA embeleze a resposta com uma "opção a mais" (do tipo "se preferir, chame um Uber e eles resolvem") — isso é invenção e cria problema.
 
 # Nunca repita a mesma resposta / quando não souber resolver (REGRA)
@@ -2227,7 +2245,7 @@ ATENÇÃO (REGRA CRÍTICA): o print é o que o CLIENTE mostra — NÃO é prova 
     }
     const rev = await revisarResposta({ client, faqTxt, transcript, draft, escalou: false })
     const final = rev ? (rev.escalar ? FALLBACK_SEM_INFO : finaliza(rev.texto)) : finaliza(draft)
-    return { texto: semPresencaAutomatica(mensagem, resgatarAppParceiro(mensagem, resgatarNoShow(mensagem, perguntarCheckinNoShow(mensagem, resgatarHybrid(mensagem, final, historico), historico), historico), historico), historico) }
+    return { texto: resgatarObjetoPerdido(mensagem, semPresencaAutomatica(mensagem, resgatarAppParceiro(mensagem, resgatarNoShow(mensagem, perguntarCheckinNoShow(mensagem, resgatarHybrid(mensagem, final, historico), historico), historico), historico), historico)) }
   }
-  return { texto: semPresencaAutomatica(mensagem, resgatarAppParceiro(mensagem, resgatarNoShow(mensagem, perguntarCheckinNoShow(mensagem, resgatarHybrid(mensagem, FALLBACK_SEM_INFO, historico), historico), historico), historico), historico) }
+  return { texto: resgatarObjetoPerdido(mensagem, semPresencaAutomatica(mensagem, resgatarAppParceiro(mensagem, resgatarNoShow(mensagem, perguntarCheckinNoShow(mensagem, resgatarHybrid(mensagem, FALLBACK_SEM_INFO, historico), historico), historico), historico), historico)) }
 }
