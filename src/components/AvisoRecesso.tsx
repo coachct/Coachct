@@ -1,13 +1,13 @@
 'use client'
 
-// Aviso do recesso de fim de ano (home, acima da frase). Some sozinho depois de 04/01/2027.
-const FIM = new Date('2027-01-05T00:00:00-03:00')
+// Aviso do recesso de fim de ano (home, acima da frase). Some sozinho em 03/01/2027 às 20h.
+const FIM = new Date('2027-01-03T20:00:00-03:00')
 const ACCENT = '#ff2d9b'
 
 const UNIDADES = [
   {
     nome: 'CT',
-    linhas: ['Dia 24 até as 13h', 'Dias 26 e 27 das 09h às 14h', 'De 28 a 03 fechado', 'Retorno normal dia 04'],
+    linhas: ['Dia 24 até as 13h', 'Dia 25 fechado', 'Dias 26 e 27 das 09h às 14h', 'De 28 a 03 fechado', 'Retorno normal dia 04'],
   },
   {
     nome: 'Club',

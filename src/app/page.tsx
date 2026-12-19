@@ -153,7 +153,7 @@ export default function LandingPage() {
 
       {/* HERO — frase de efeito da Just (grafite style) */}
       <div style={{ background: '#080808', paddingTop: 64 }}>
-        {/* Recesso de fim de ano — acima da frase a pedido do Ricardo; some sozinho depois de 04/01 */}
+        {/* Recesso de fim de ano — acima da frase a pedido do Ricardo; some sozinho em 03/01 às 20h */}
         <AvisoRecesso />
         {/* A frase fica SEMPRE no topo; campanhas vêm depois dela (regra do Ricardo) */}
         <div className="hero-frase-wrap" style={{ maxWidth: 1200, margin: '0 auto', padding: '6rem 2.5rem 1rem', textAlign: 'center' as const }}>
