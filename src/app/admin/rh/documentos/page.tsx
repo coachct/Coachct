@@ -167,8 +167,9 @@ export default function RhDocumentosPage() {
   function docsDe(p: Pessoa): Doc[] {
     return docsPorPessoa.get(`${p.base}:${p.id}`) || []
   }
+  // Termo assinado guardado vale também como termo entregue: só existe assinado se já veio o termo.
   function tem(p: Pessoa, tipo: string): boolean {
-    return docsDe(p).some((d) => d.tipo === tipo)
+    return docsDe(p).some((d) => d.tipo === tipo || (tipo === 'termo_compromisso' && d.tipo === 'termo_assinado'))
   }
   function faltando(p: Pessoa): number {
     return EXIGIDOS.filter((e) => !tem(p, e.tipo)).length
