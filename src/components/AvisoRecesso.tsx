@@ -20,7 +20,7 @@ export default function AvisoRecesso() {
   return (
     <div style={{ maxWidth: 820, margin: '0 auto', padding: '2.5rem 1.25rem 0' }}>
       <div style={{ background: '#111', border: `1px solid ${ACCENT}55`, borderRadius: 18, padding: '1.5rem', textAlign: 'center', fontFamily: "'DM Sans', sans-serif" }}>
-        <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 32, lineHeight: 1, letterSpacing: 1, color: '#fff', marginBottom: '1.25rem' }}>Nosso recesso</div>
+        <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 32, lineHeight: 1, letterSpacing: 1, color: '#fff', marginBottom: '1.25rem' }}>Recesso de final de ano</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '1.25rem' }}>
           {UNIDADES.map(u => (
             <div key={u.nome}>
