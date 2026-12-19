@@ -37,6 +37,9 @@ export default function CoachesPage() {
   // Painel único expansível por coach
   const [expandedCoach, setExpandedCoach] = useState<string | null>(null)
   const [editDraft, setEditDraft] = useState<Partial<Coach>>({})
+  // Contato de emergência (tabela própria, porque coaches é legível por qualquer login).
+  // Sem entrada no mapa = ainda não carregou: o campo fica travado e o salvar não mexe nele.
+  const [contatoEmerg, setContatoEmerg] = useState<Record<string, { nome: string; telefone: string }>>({})
 
   // Grade
   const [horarios, setHorarios] = useState<Record<string, Set<string>>>({})
@@ -133,6 +136,7 @@ export default function CoachesPage() {
     if (!abrindo) { setExpandedCoach(null); return }
     setExpandedCoach(coach.id)
     setEditDraft({ id: coach.id, nome: coach.nome, cpf: coach.cpf, salario_fixo: coach.salario_fixo, cargo: coach.cargo, valor_hora: coach.valor_hora, data_inicio_horas: coach.data_inicio_horas, data_inicio: coach.data_inicio })
+    loadContatoEmerg(coach.id)
     loadCoachUnidades(coach.id)
     loadHorarios(coach.id)
     loadFerias(coach.id)
@@ -147,6 +151,14 @@ export default function CoachesPage() {
     if (coach.data_saida) { carregarRescisao(coach, coach.data_saida); carregarConflitosSaida(coach, coach.data_saida) }
     setAulasLista([])
     buscarAulasCoach(coach, mesAulas, anoAulas)
+  }
+
+  // ─── Contato de emergência ───
+  async function loadContatoEmerg(coachId: string) {
+    setContatoEmerg(prev => { const { [coachId]: _antigo, ...resto } = prev; return resto })
+    const { data, error } = await supabase.from('coach_contato_emergencia').select('nome, telefone').eq('coach_id', coachId).maybeSingle()
+    if (error) { setMsg('Erro ao carregar o contato de emergência: ' + error.message); return }
+    setContatoEmerg(prev => ({ ...prev, [coachId]: { nome: data?.nome || '', telefone: data?.telefone || '' } }))
   }
 
   // ─── Horários ───
@@ -676,8 +688,21 @@ export default function CoachesPage() {
       data_inicio_horas: editDraft.data_inicio_horas || null,
       data_inicio: editDraft.data_inicio || null,
     }).eq('id', editDraft.id)
-    if (error) setMsg('Erro: ' + error.message)
-    else { setMsg('Coach atualizado!'); loadCoaches() }
+    if (error) { setMsg('Erro: ' + error.message); setSaving(false); setTimeout(() => setMsg(''), 2000); return }
+    loadCoaches()
+    const contato = contatoEmerg[editDraft.id]
+    if (contato) {
+      const { data: sessao } = await supabase.auth.getSession()
+      const { error: erroContato } = await supabase.from('coach_contato_emergencia').upsert({
+        coach_id: editDraft.id,
+        nome: contato.nome.trim() || null,
+        telefone: contato.telefone.trim() || null,
+        atualizado_por: sessao.session?.user.id || null,
+        atualizado_em: new Date().toISOString(),
+      }, { onConflict: 'coach_id' })
+      if (erroContato) { setMsg('Erro: os dados foram salvos, mas o contato de emergência não. ' + erroContato.message); setSaving(false); return }
+    }
+    setMsg('Coach atualizado!')
     setSaving(false); setTimeout(() => setMsg(''), 2000)
   }
 
@@ -830,6 +855,10 @@ export default function CoachesPage() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
                       <div><label className="label">Nome</label><input className="input" value={editDraft.nome||''} onChange={e => setEditDraft(f=>({...f,nome:e.target.value}))} /></div>
                       <div><label className="label">CPF</label><input className="input" value={editDraft.cpf||''} onChange={e => setEditDraft(f=>({...f,cpf:e.target.value}))} /></div>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
+                      <div><label className="label">Contato de emergência — nome</label><input className="input" disabled={!contatoEmerg[coach.id]} value={contatoEmerg[coach.id]?.nome||''} onChange={e => { const v = e.target.value; setContatoEmerg(p=>({...p,[coach.id]:{...p[coach.id],nome:v}})) }} /></div>
+                      <div><label className="label">Contato de emergência — telefone</label><input className="input" type="tel" disabled={!contatoEmerg[coach.id]} value={contatoEmerg[coach.id]?.telefone||''} onChange={e => { const v = e.target.value; setContatoEmerg(p=>({...p,[coach.id]:{...p[coach.id],telefone:v}})) }} /></div>
                     </div>
                     <div className="max-w-xs mb-3">
                       <label className="label">Data de início do contrato</label>
