@@ -36,7 +36,7 @@
 --   produto_id   uuid references produtos(id),
 --   venda_id     uuid references vendas(id),
 --   constraint campanha_eventos_evento_check
---     check (evento in ('visita','clique_banner','ver_pacotes','checkout','compra'))
+--     check (evento in ('visita','clique_banner','ver_pacotes','checkout','compra','barrado_so_avulso'))
 -- );
 --
 -- create index idx_campanha_eventos_campanha on campanha_eventos (campanha, criado_em desc);
