@@ -130,7 +130,8 @@ export default function EnvioDocumentosPage({ params }: { params: { token: strin
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {ITENS.map((it) => {
                 const doTipo = enviados.filter((e) => e.tipo === it.tipo)
-                const ok = doTipo.length > 0
+                // Termo assinado já guardado vale como termo entregue (mesma regra de RH › Documentos).
+                const ok = doTipo.length > 0 || (it.tipo === 'termo_compromisso' && assinado)
                 const ocupado = enviando === it.tipo
                 return (
                   <div key={it.tipo} style={{
