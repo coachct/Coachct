@@ -157,6 +157,11 @@ export async function listarPagamentos(
     const pix = dado?.pix_chave ? { chave: dado.pix_chave, tipo: dado.pix_tipo } : null
     const forma = (d.forma_pagamento || '').toLowerCase()
     const valor = Number(d.valor) || 0
+    // O BTG exige o CPF/CNPJ de quem recebe (creditParty.taxId) e recusa o lote inteiro
+    // se faltar em um item (21/12/2026). Chave Pix CPF/CNPJ já é o próprio documento.
+    const tipoChave = (dado?.pix_tipo || '').toLowerCase()
+    const docChave = tipoChave === 'cpf' || tipoChave === 'cnpj' ? so(dado?.pix_chave) : ''
+    const docFinal = so(dado?.titular_documento) || so(documento) || docChave || null
 
     let motivo: string | null = null
     if (envio && VIVOS.includes(envio.status)) motivo = 'Já enviado ao BTG'
@@ -164,6 +169,7 @@ export async function listarPagamentos(
     else if (!beneficiario) motivo = 'Sem beneficiário ligado'
     else if (!pix) motivo = 'Sem Pix cadastrado'
     else if (valor <= 0) motivo = 'Valor zerado'
+    else if (!docFinal) motivo = 'Falta o CPF/CNPJ do titular em Dados bancários'
 
     return {
       id: d.id,
@@ -178,7 +184,7 @@ export async function listarPagamentos(
       elegivel: !motivo,
       motivo,
       _titularNome: dado?.titular_nome || beneficiario?.nome,
-      _documento: so(dado?.titular_documento) || so(documento) || null,
+      _documento: docFinal,
     }
   })
 }
