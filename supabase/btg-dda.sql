@@ -30,3 +30,6 @@ create policy btg_dda_rh on btg_dda for select using (eh_rh());
 
 -- 21/12/2026: "Ciente" — boleto que não vou lançar sai do alerta do dashboard.
 alter table public.btg_dda add column if not exists ciente_em timestamptz;
+
+-- 21/12/2026: "Ciente" numa conta vencida — sai do alerta do dashboard, continua em aberto.
+alter table public.despesas add column if not exists ciente_vencida_em timestamptz;

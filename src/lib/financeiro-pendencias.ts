@@ -59,11 +59,19 @@ export async function pendenciasFinanceiro(supabase: SupabaseClient): Promise<Pe
   }
 
   // 4) Vencidas sem baixa (pagas fora do sistema ou ainda não pagas).
-  const vencidas = todas.filter((l) => l.vencimento < hoje)
+  //    As marcadas "Ciente" em Contas a Pagar (ciente_vencida_em) saem do alerta. O link abre a
+  //    tela filtrada: em aberto, da mais antiga até ontem.
+  const { data: cientes } = await supabase.from('despesas').select('id')
+    .eq('pago', false).lt('vencimento', hoje).not('ciente_vencida_em', 'is', null).limit(1000)
+  const ciente = new Set((cientes || []).map((c: { id: string }) => c.id))
+  const vencidas = todas.filter((l) => l.vencimento < hoje && !ciente.has(l.id))
   if (vencidas.length) {
     const prontas = vencidas.filter((l) => l.elegivel).length
+    const [y, m, d] = hoje.split('-').map(Number)
+    const ontem = new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10)
     out.push({
-      chave: `fin-vencidas:${hoje}`, grupo: 'financeiro', urgente: true, link: '/admin/financeiro/contas-a-pagar',
+      chave: `fin-vencidas:${hoje}`, grupo: 'financeiro', urgente: true,
+      link: `/admin/financeiro/contas-a-pagar?de=${vencidas[0].vencimento}&ate=${ontem}&status=aberto`,
       titulo: `${vencidas.length} conta(s) vencida(s) sem baixa · ${brl(soma(vencidas))}`,
       detalhe: `A mais antiga venceu em ${br(vencidas[0].vencimento)}${prontas ? ` · ${prontas} dá(ão) para enviar ao BTG` : ''}`,
     })

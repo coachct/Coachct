@@ -14,6 +14,7 @@ import {
   RotateCcw,
   ScanLine,
   Paperclip,
+  Check,
 } from 'lucide-react'
 
 const supabase = createClient()
@@ -33,6 +34,7 @@ type Despesa = {
   vencimento: string | null
   pago: boolean
   pago_em: string | null
+  ciente_vencida_em?: string | null
   forma_pagamento: string | null
   origem: 'manual' | 'recorrente' | 'coach' | 'contabilidade'
   observacao: string | null
@@ -589,6 +591,20 @@ export default function ContasAPagarPage() {
     setMLeitura((t) => (t || '').replace('Lido do arquivo.', 'Preenchido com o boleto do DDA.'))
   }
 
+  // Vindo do alerta "contas vencidas" do dashboard: /contas-a-pagar?de=AAAA-MM-DD&ate=AAAA-MM-DD&status=aberto
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const de = params.get('de')
+    if (de && /^\d{4}-\d{2}-\d{2}$/.test(de)) {
+      const ate = params.get('ate')
+      setFPeriodo('data')
+      setFDataDe(de)
+      setFDataAte(ate && /^\d{4}-\d{2}-\d{2}$/.test(ate) ? ate : '')
+    }
+    const st = params.get('status')
+    if (st === 'aberto' || st === 'pago') setFStatus(st)
+  }, [])
+
   useEffect(() => {
     if (carregando || zenTratado.current) return
     const params = new URLSearchParams(window.location.search)
@@ -770,6 +786,27 @@ export default function ContasAPagarPage() {
       <span className="inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700">
         Em aberto
       </span>
+    )
+  }
+
+  // "Ciente" numa conta vencida (21/12/2026): sai do alerta do dashboard; a conta continua em aberto.
+  async function alternarCiente(d: Despesa) {
+    const valor = d.ciente_vencida_em ? null : new Date().toISOString()
+    const { error } = await supabase.from('despesas').update({ ciente_vencida_em: valor }).eq('id', d.id)
+    if (!error) setDespesas((prev) => prev.map((x) => (x.id === d.id ? { ...x, ciente_vencida_em: valor } : x)))
+  }
+  function cienteBtn(d: Despesa, vencida: boolean) {
+    if (!vencida) return null
+    return d.ciente_vencida_em ? (
+      <button onClick={() => alternarCiente(d)} title="Desfazer: volta a aparecer no alerta"
+        className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-500 hover:bg-gray-200">
+        <Check size={11} /> Ciente
+      </button>
+    ) : (
+      <button onClick={() => alternarCiente(d)} title="Tirar do alerta do dashboard (continua em aberto)"
+        className="inline-flex items-center gap-1 rounded-full border border-gray-200 px-2 py-0.5 text-[11px] font-medium text-gray-600 hover:bg-gray-50">
+        <Check size={11} /> Ciente
+      </button>
     )
   }
 
@@ -1117,6 +1154,7 @@ export default function ContasAPagarPage() {
                         </span>
                         <span className="text-gray-300">·</span>
                         {statusBadge(d, vencida)}
+                        {cienteBtn(d, vencida)}
                       </div>
                       <div className="mt-1 text-xs text-gray-500">
                         {nomeUnidade(d.unidade_id)}
@@ -1225,7 +1263,10 @@ export default function ContasAPagarPage() {
                           {fmtData(d.vencimento)}
                         </td>
                         <td className="px-2 py-3">
-                          {statusBadge(d, vencida)}
+                          <div className="flex flex-col items-start gap-1">
+                            {statusBadge(d, vencida)}
+                            {cienteBtn(d, vencida)}
+                          </div>
                         </td>
                         <td className="px-2 py-3 text-right font-semibold text-gray-900">
                           {fmtBRL(Number(d.valor))}
