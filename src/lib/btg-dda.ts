@@ -3,6 +3,7 @@
 //   • Lê todos os boletos do DDA (visíveis e ocultos) e grava/atualiza em btg_dda.
 //   • Liga boleto ↔ despesa quando bate: mesmo valor, vencimento até 7 dias de diferença e,
 //     de preferência, o CNPJ do emissor igual ao do fornecedor. Ambíguo fica sem ligar.
+//     Ligação feita à mão (vinculo = 'manual', inclusive "desligado") não é mexida.
 //   • A API não lista boleto pago. Boleto que some da lista antes de expirar = pago; aí a
 //     despesa ligada recebe baixa (pago = true), como no Pix confirmado.
 import { SupabaseClient } from '@supabase/supabase-js'
@@ -104,7 +105,7 @@ export async function sincronizarDDA(supabase: SupabaseClient): Promise<Resultad
 async function ligarDespesas(supabase: SupabaseClient, amb: string): Promise<number> {
   const { data: soltos } = await supabase.from('btg_dda')
     .select('id, valor, vencimento, linha_digitavel, emissor_doc')
-    .eq('ambiente', amb).is('despesa_id', null).not('vencimento', 'is', null)
+    .eq('ambiente', amb).is('despesa_id', null).is('vinculo', null).not('vencimento', 'is', null)
   if (!soltos?.length) return 0
 
   const { data: usados } = await supabase.from('btg_dda').select('despesa_id').eq('ambiente', amb).not('despesa_id', 'is', null)

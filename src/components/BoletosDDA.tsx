@@ -4,7 +4,7 @@
 // A leitura roda sozinha de hora em hora; o botão só adianta. Só Ricardo e Ju.
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Loader2, Receipt } from 'lucide-react'
+import { Link2, Loader2, Receipt, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 
 type Boleto = {
@@ -16,8 +16,10 @@ type Boleto = {
   oculto: boolean
   situacao: 'aberto' | 'pago' | 'expirado'
   saiu_em: string | null
+  vinculo: 'auto' | 'manual' | null
   despesas: { descricao: string; pago: boolean } | null
 }
+type Desp = { id: string; descricao: string; valor: number; vencimento: string | null; pago: boolean }
 
 const supabase = createClient()
 const brl = (n: number) => Number(n).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -32,11 +34,15 @@ export default function BoletosDDA() {
   const [ocultos, setOcultos] = useState(0)
   const [lendo, setLendo] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
+  const [ligando, setLigando] = useState<Boleto | null>(null)
+  const [cands, setCands] = useState<Desp[]>([])
+  const [busca, setBusca] = useState('')
+  const [salvando, setSalvando] = useState(false)
 
   const carregar = useCallback(async () => {
     const desde = new Date(Date.now() - 15 * 86400000).toISOString()
     const { data } = await supabase.from('btg_dda')
-      .select('id, valor, vencimento, emissor_nome, status_btg, oculto, situacao, saiu_em, despesas(descricao, pago)')
+      .select('id, valor, vencimento, emissor_nome, status_btg, oculto, situacao, saiu_em, vinculo, despesas(descricao, pago)')
       .eq('ambiente', 'producao')
       .or(`situacao.eq.aberto,and(situacao.eq.pago,saiu_em.gte.${desde})`)
       .order('vencimento')
@@ -63,6 +69,43 @@ export default function BoletosDDA() {
       setLendo(false)
     }
   }
+
+  async function abrirLigar(b: Boleto) {
+    setLigando(b); setBusca(''); setCands([])
+    const base = b.vencimento || new Date().toISOString().slice(0, 10)
+    const de = new Date(Date.parse(base) - 90 * 86400000).toISOString().slice(0, 10)
+    const ate = new Date(Date.parse(base) + 90 * 86400000).toISOString().slice(0, 10)
+    const { data } = await supabase.from('despesas').select('id, descricao, valor, vencimento, pago')
+      .is('excluido_em', null).gte('vencimento', de).lte('vencimento', ate).limit(1000)
+    const v = Number(b.valor)
+    const dist = (d: Desp) => Math.abs(Number(d.valor) - v) * 1000 + Math.abs(Date.parse(d.vencimento || base) - Date.parse(base)) / 86400000
+    setCands(((data || []) as Desp[]).sort((x, y) => dist(x) - dist(y)))
+  }
+
+  async function salvarLigacao(despesaId: string | null) {
+    if (!ligando) return
+    setSalvando(true); setMsg(null)
+    try {
+      const { data: s } = await supabase.auth.getSession()
+      const r = await fetch('/api/btg/dda/ligar', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${s.session?.access_token || ''}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: ligando.id, despesaId }),
+      })
+      const j = await r.json()
+      if (!r.ok) throw new Error(j.error || 'Não consegui salvar.')
+      setMsg(despesaId ? `Boleto ligado à despesa.${j.baixa ? ' Como o boleto já foi pago, a despesa recebeu baixa.' : ''}` : 'Boleto desligado. A ligação automática não vai religar este boleto.')
+      setLigando(null)
+      await carregar()
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : 'Não consegui salvar.')
+    } finally {
+      setSalvando(false)
+    }
+  }
+
+  const termo = busca.trim().toLowerCase()
+  const visiveis = cands.filter((d) => !termo || d.descricao.toLowerCase().includes(termo) || String(d.valor).includes(termo.replace(',', '.'))).slice(0, 30)
 
   const semDespesa = lista.filter((b) => b.situacao === 'aberto' && !b.despesas).length
 
@@ -113,14 +156,61 @@ export default function BoletosDDA() {
                       </span>}
                 </td>
                 <td className="px-4 py-2">
-                  {b.despesas
-                    ? <span className="text-gray-700">{b.despesas.descricao}{b.despesas.pago && <span className="text-xs text-green-600"> · paga</span>}</span>
-                    : <Link href="/admin/financeiro/contas-a-pagar" className="text-xs font-semibold text-red-600 hover:underline">Sem despesa · lançar</Link>}
+                  <div className="flex items-center gap-2">
+                    {b.despesas
+                      ? <span className="text-gray-700">{b.despesas.descricao}{b.despesas.pago && <span className="text-xs text-green-600"> · paga</span>}{b.vinculo === 'manual' && <span className="text-xs text-gray-400"> · à mão</span>}</span>
+                      : <Link href="/admin/financeiro/contas-a-pagar" className="text-xs font-semibold text-red-600 hover:underline">Sem despesa · lançar</Link>}
+                    <button onClick={() => abrirLigar(b)} title={b.despesas ? 'Trocar ou desligar a despesa' : 'Ligar a uma despesa'}
+                      className="ml-auto inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2 py-0.5 text-xs text-gray-600 hover:bg-gray-50">
+                      <Link2 size={12} /> {b.despesas ? 'Trocar' : 'Ligar'}
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
+      )}
+      {ligando && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-2xl bg-white shadow-xl">
+            <div className="flex items-start gap-3 border-b border-gray-100 p-5">
+              <div className="flex-1">
+                <h2 className="text-lg font-bold text-gray-900">Ligar boleto a uma despesa</h2>
+                <p className="mt-1 text-sm text-gray-600">
+                  {ligando.emissor_nome || 'Emissor'} · vence {dataBR(ligando.vencimento)} · <strong>{brl(ligando.valor)}</strong>
+                </p>
+              </div>
+              <button onClick={() => setLigando(null)} className="text-gray-400 hover:text-gray-700"><X size={18} /></button>
+            </div>
+            <div className="p-5 pb-2">
+              <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por descrição ou valor"
+                className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm outline-none focus:border-[#ff2d9b]" />
+              <p className="mt-2 text-xs text-gray-400">Despesas com vencimento até 90 dias antes ou depois, as de valor mais parecido primeiro.</p>
+            </div>
+            <div className="flex-1 overflow-y-auto px-5">
+              {cands.length === 0 ? <div className="py-6 text-sm text-gray-400">Carregando despesas…</div>
+                : visiveis.length === 0 ? <div className="py-6 text-sm text-gray-400">Nenhuma despesa encontrada.</div>
+                : visiveis.map((d) => {
+                  const igual = Math.abs(Number(d.valor) - Number(ligando.valor)) < 0.005
+                  return (
+                    <button key={d.id} disabled={salvando} onClick={() => salvarLigacao(d.id)}
+                      className="flex w-full items-center gap-3 border-b border-gray-100 py-2 text-left text-sm hover:bg-gray-50 disabled:opacity-50">
+                      <span className="w-24 flex-shrink-0 text-gray-500">{dataBR(d.vencimento)}</span>
+                      <span className="flex-1 min-w-0 truncate text-gray-900">{d.descricao}{d.pago && <span className="text-xs text-green-600"> · paga</span>}</span>
+                      <span className={`flex-shrink-0 font-medium ${igual ? 'text-green-700' : 'text-gray-900'}`}>{brl(d.valor)}</span>
+                    </button>
+                  )
+                })}
+            </div>
+            <div className="flex items-center justify-between gap-2 border-t border-gray-100 p-5">
+              {ligando.despesas
+                ? <button disabled={salvando} onClick={() => salvarLigacao(null)} className="text-sm font-semibold text-red-600 hover:underline disabled:opacity-50">Desligar da despesa atual</button>
+                : <span />}
+              <button onClick={() => setLigando(null)} className="rounded-xl border border-gray-200 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">Fechar</button>
+            </div>
+          </div>
+        </div>
       )}
       {ocultos > 0 && (
         <div className="border-t border-gray-100 px-4 py-2 text-xs text-gray-400">
