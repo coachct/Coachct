@@ -7,6 +7,7 @@ import { exigirRH } from '@/lib/rh-docs'
 import { calcularPendencias, PODE_CIENTE } from '@/lib/rh-pendencias'
 import { pendenciasContabilidade } from '@/lib/contabilidade-conciliar'
 import { DONO_USER_ID } from '@/lib/dono'
+import { pendenciasFinanceiro } from '@/lib/financeiro-pendencias'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -23,6 +24,10 @@ export async function GET(req: NextRequest) {
     const todos = await calcularPendencias(supabase)
     // Contas da contabilidade (Zen) ainda não lançadas: só no login do Ricardo (pedido dele, 16/12).
     if (userId === DONO_USER_ID) todos.push(...(await pendenciasContabilidade(supabase).catch(() => [])))
+    // Contas do dia, vencidas sem baixa e o que está no BTG: também só para o Ricardo (21/12).
+    if (userId === DONO_USER_ID) {
+      todos.push(...(await pendenciasFinanceiro(supabase).catch((e) => { console.error('[financeiro]', e?.message); return [] })))
+    }
 
     const { data: marcadas, error } = await supabase.from('rh_pendencias_ciente').select('chave')
     if (error) throw new Error(error.message)

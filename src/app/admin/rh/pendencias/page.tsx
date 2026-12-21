@@ -14,7 +14,7 @@ import { GRUPO_LABEL, PODE_CIENTE, type GrupoPendencia, type Pendencia } from '@
 import { ClipboardList, ChevronRight, Check, ChevronDown } from 'lucide-react'
 
 const supabase = createClient()
-const ORDEM: GrupoPendencia[] = ['fechamento', 'folha', 'estagio', 'documentos', 'rotina']
+const ORDEM: GrupoPendencia[] = ['financeiro', 'fechamento', 'folha', 'estagio', 'documentos', 'rotina']
 
 const aceitaCiente = (chave: string) => PODE_CIENTE.some((p) => chave.startsWith(p))
 

@@ -9,7 +9,7 @@
 // O resto fica só no painel do RH (aviso de estágio começa 30 dias antes do fim).
 import { SupabaseClient } from '@supabase/supabase-js'
 
-export type GrupoPendencia = 'estagio' | 'documentos' | 'folha' | 'fechamento' | 'rotina' | 'contabilidade'
+export type GrupoPendencia = 'estagio' | 'documentos' | 'folha' | 'fechamento' | 'rotina' | 'contabilidade' | 'financeiro'
 
 export type Pendencia = {
   chave: string
@@ -27,6 +27,7 @@ export const GRUPO_LABEL: Record<GrupoPendencia, string> = {
   fechamento: 'Fechamento dos coaches',
   rotina: 'Próximas rotinas',
   contabilidade: 'Contas da contabilidade a lançar',
+  financeiro: 'Contas a pagar',
 }
 
 // Prefixos de chave que aceitam "Ciente" (contratos de estágio e documentos).
