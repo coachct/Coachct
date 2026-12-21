@@ -68,5 +68,16 @@ export async function pendenciasFinanceiro(supabase: SupabaseClient): Promise<Pe
       detalhe: `A mais antiga venceu em ${br(vencidas[0].vencimento)}${prontas ? ` · ${prontas} dá(ão) para enviar ao BTG` : ''}`,
     })
   }
+  // 5) Boletos no DDA do BTG (não ocultos) ainda sem despesa lançada — 21/12/2026.
+  const { data: dda } = await supabase.from('btg_dda')
+    .select('valor, vencimento, emissor_nome').eq('ambiente', 'producao')
+    .eq('situacao', 'aberto').eq('oculto', false).is('despesa_id', null).order('vencimento')
+  if (dda?.length) {
+    out.push({
+      chave: `fin-dda:${hoje}`, grupo: 'financeiro', urgente: true, link: P,
+      titulo: `${dda.length} boleto(s) no DDA sem despesa lançada · ${brl(soma(dda as any))}`,
+      detalhe: dda.slice(0, 3).map((b: any) => `${b.emissor_nome || 'emissor'} ${b.vencimento ? br(b.vencimento) : ''}`).join(', '),
+    })
+  }
   return out
 }

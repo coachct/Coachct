@@ -9,6 +9,7 @@ import { Loader2, Send } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import { useAuth } from '@/hooks/useAuth'
 import { podeVerRH } from '@/lib/rh'
+import BoletosDDA from '@/components/BoletosDDA'
 
 type Linha = {
   id: string
@@ -314,6 +315,8 @@ export default function PagamentosDoDiaPage() {
             <Send size={16} /> Enviar ao BTG
           </button>
         </div>
+
+        <BoletosDDA />
       </div>
 
       {confirmando && (
