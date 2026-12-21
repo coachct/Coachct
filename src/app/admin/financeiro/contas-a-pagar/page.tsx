@@ -157,6 +157,8 @@ export default function ContasAPagarPage() {
   // Lançar documento da contabilidade (Questor Zen): /contas-a-pagar?zen=<id>
   const [mOrigem, setMOrigem] = useState<'manual' | 'contabilidade'>('manual')
   const zenTratado = useRef(false)
+  // Lançar boleto do DDA do BTG: /contas-a-pagar?dda=<id> (21/12/2026). Ao salvar, liga o boleto à despesa.
+  const ddaBoleto = useRef<string | null>(null)
   const [mVinculo, setMVinculo] = useState('')
   // Documento com mais de uma conta (ex.: rescisão = guia FGTS + líquido): as próximas abrem em sequência.
   const filaZen = useRef<{ path: string; titulo: string; contas: any[]; total: number } | null>(null)
@@ -410,6 +412,7 @@ export default function ContasAPagarPage() {
     if (mSalvando) return
     // Leitura descartada: o arquivo não fica guardado sem despesa.
     if (salvou !== true) filaZen.current = null
+    if (salvou !== true) ddaBoleto.current = null
     if (salvou !== true && !editando && mAnexo && !mAnexo.startsWith('zen/')) {
       const descartado = mAnexo
       tokenAtual().then((t) =>
@@ -562,9 +565,39 @@ export default function ContasAPagarPage() {
     }
   }
 
+  async function lancarBoletoDDA(id: string) {
+    setErro(null)
+    const { data: b, error } = await supabase.from('btg_dda')
+      .select('id, valor, vencimento, linha_digitavel, emissor_doc, emissor_nome, despesa_id')
+      .eq('ambiente', 'producao').eq('id', id).maybeSingle()
+    if (error || !b) { setErro('Boleto do DDA não encontrado.'); return }
+    if (b.despesa_id) { setErro('Este boleto do DDA já está ligado a uma despesa.'); return }
+    let fornecedorId: string | null = null
+    const avisos = ['Boleto do DDA do BTG. Ao salvar, ele fica ligado a esta despesa.']
+    if (b.emissor_doc) {
+      const { data: fs } = await supabase.from('fornecedores').select('id, documento').not('documento', 'is', null)
+      const achado = (fs || []).find((f: any) => String(f.documento).replace(/\D/g, '') === b.emissor_doc)
+      if (achado) fornecedorId = achado.id
+    }
+    abrirNova()
+    ddaBoleto.current = b.id
+    aplicarLeitura({
+      descricao: b.emissor_nome || 'Boleto DDA', valor: Number(b.valor), vencimento: b.vencimento,
+      fornecedor_id: fornecedorId, beneficiario: fornecedorId ? null : b.emissor_nome, linha_digitavel: b.linha_digitavel,
+    }, avisos)
+    setMForma('Boleto')
+    setMLeitura((t) => (t || '').replace('Lido do arquivo.', 'Preenchido com o boleto do DDA.'))
+  }
+
   useEffect(() => {
     if (carregando || zenTratado.current) return
     const params = new URLSearchParams(window.location.search)
+    const dda = params.get('dda')
+    if (dda) {
+      zenTratado.current = true
+      lancarBoletoDDA(dda)
+      return
+    }
     const id = params.get('zen')
     if (!id) return
     zenTratado.current = true
@@ -666,11 +699,28 @@ export default function ContasAPagarPage() {
       res = await supabase
         .from('despesas')
         .insert({ ...payload, origem: mOrigem, criado_por: user?.id ?? null, ...(mAnexo ? { anexo_url: mAnexo } : {}) })
+        .select('id')
+        .single()
     }
 
     if (res.error) {
       setMErro('Erro ao salvar. Tente novamente.')
       setMSalvando(false)
+      return
+    }
+
+    // Boleto do DDA: liga à despesa recém-criada e volta para Pagamentos do dia.
+    const boletoDDA = !editando ? ddaBoleto.current : null
+    if (boletoDDA && (res as any).data?.id) {
+      ddaBoleto.current = null
+      await fetch('/api/btg/dda/ligar', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${await tokenAtual()}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: boletoDDA, despesaId: (res as any).data.id }),
+      }).catch(() => null)
+      setMSalvando(false)
+      fecharModal(true)
+      window.location.href = '/admin/financeiro/pagamentos-do-dia'
       return
     }
 
