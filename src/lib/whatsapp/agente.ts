@@ -496,6 +496,22 @@ export function reservaWellhubSoSite(mensagem: string, textoFinal: string, histo
   return COPY_WELLHUB_SO_SITE
 }
 
+// VAGA DE LIMPEZA → A EQUIPE RESPONDE EM BREVE (piso 100%). Ricardo (21/12): quem perguntar sobre a
+// VAGA DE LIMPEZA (auxiliar de limpeza) deve só ser avisado que a equipe responde por aqui em breve —
+// NÃO redirecionar pro e-mail/currículo. A FAQ genérica de vaga/estágio continua mandando pro
+// contato@ (Ricardo só pediu pra limpeza). Rede: se o cliente fala da vaga de limpeza E a resposta
+// manda currículo/e-mail → troca pela resposta certa.
+const RE_CTX_VAGA_LIMPEZA = /(vaga|auxiliar|trabalh\w*|contrat\w*|emprego|curr[íi]culo)[^.\n]{0,30}(limpeza|faxin)|(limpeza|faxin)[^.\n]{0,30}(vaga|auxiliar|trabalh|contrat|emprego|curr[íi]culo)|auxiliar\s+de\s+limpeza/i
+const RE_RESP_CURRICULO = /curr[íi]culo|contato@|oportunidades?\s+de\s+trabalho|vagas?\s+e\s+oportunidades/i
+const COPY_VAGA_LIMPEZA = 'Que legal o interesse! 🙌 Sobre a vaga, a nossa equipe te responde por aqui em breve. 😊'
+export function vagaLimpezaEquipe(mensagem: string, textoFinal: string, historico?: Array<{ content?: string }>): string {
+  const txt = String(textoFinal || '')
+  if (!RE_RESP_CURRICULO.test(txt)) return txt // resposta já não manda pro e-mail → deixa
+  const ctx = [String(mensagem || ''), ...(historico || []).slice(-6).map((t) => String(t?.content || ''))].join('\n')
+  if (!RE_CTX_VAGA_LIMPEZA.test(ctx)) return txt
+  return COPY_VAGA_LIMPEZA
+}
+
 // TRAVA DETERMINÍSTICA — PRESENÇA NÃO É AUTOMÁTICA no Wellhub/TotalPass (piso 100%). O modelo INVENTA
 // que "o check-in não é necessário / a presença é registrada automaticamente / você está coberto" —
 // isso é regra EXCLUSIVA do ClassPass (lá o Studio marca a presença). No Wellhub/TotalPass o check-in
@@ -2269,7 +2285,7 @@ ATENÇÃO (REGRA CRÍTICA): o print é o que o CLIENTE mostra — NÃO é prova 
     }
     const rev = await revisarResposta({ client, faqTxt, transcript, draft, escalou: false })
     const final = rev ? (rev.escalar ? FALLBACK_SEM_INFO : finaliza(rev.texto)) : finaliza(draft)
-    return { texto: reservaWellhubSoSite(mensagem, resgatarObjetoPerdido(mensagem, semPresencaAutomatica(mensagem, resgatarAppParceiro(mensagem, resgatarNoShow(mensagem, perguntarCheckinNoShow(mensagem, resgatarHybrid(mensagem, final, historico), historico), historico), historico), historico)), historico) }
+    return { texto: vagaLimpezaEquipe(mensagem, reservaWellhubSoSite(mensagem, resgatarObjetoPerdido(mensagem, semPresencaAutomatica(mensagem, resgatarAppParceiro(mensagem, resgatarNoShow(mensagem, perguntarCheckinNoShow(mensagem, resgatarHybrid(mensagem, final, historico), historico), historico), historico), historico)), historico), historico) }
   }
-  return { texto: reservaWellhubSoSite(mensagem, resgatarObjetoPerdido(mensagem, semPresencaAutomatica(mensagem, resgatarAppParceiro(mensagem, resgatarNoShow(mensagem, perguntarCheckinNoShow(mensagem, resgatarHybrid(mensagem, FALLBACK_SEM_INFO, historico), historico), historico), historico), historico)), historico) }
+  return { texto: vagaLimpezaEquipe(mensagem, reservaWellhubSoSite(mensagem, resgatarObjetoPerdido(mensagem, semPresencaAutomatica(mensagem, resgatarAppParceiro(mensagem, resgatarNoShow(mensagem, perguntarCheckinNoShow(mensagem, resgatarHybrid(mensagem, FALLBACK_SEM_INFO, historico), historico), historico), historico), historico)), historico), historico) }
 }

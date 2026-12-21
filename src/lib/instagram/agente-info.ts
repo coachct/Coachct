@@ -20,7 +20,7 @@ import { avisoPinheirosEncerradaBot, semPinheirosAtiva, respostaPinheirosEncerra
 import { hojeSP } from '@/lib/tempo'
 // Mesmas travas determinísticas do WhatsApp (piso de 100%): o Instagram era um cérebro
 // separado SEM nenhuma trava, então lamento/concordância/promessa vazavam. Aplicadas na saída.
-import { logUsoIA, semLamentacao, semCanalExterno, semJanelaInventada, semAdmitirCulpaCancel, semPrazoRelogioCancel, semRestricaoGoldClub, semValidacaoRetroativa, resgatarHybrid, semEsquecerHybrid, semInventarVerificacao, semTransferirCredito, semNegarUnidadeNossa, resgatarNoShow, resgatarAppParceiro, semPresencaAutomatica, perguntarCheckinNoShow, resgatarObjetoPerdido, reservaWellhubSoSite } from '@/lib/whatsapp/agente'
+import { logUsoIA, semLamentacao, semCanalExterno, semJanelaInventada, semAdmitirCulpaCancel, semPrazoRelogioCancel, semRestricaoGoldClub, semValidacaoRetroativa, resgatarHybrid, semEsquecerHybrid, semInventarVerificacao, semTransferirCredito, semNegarUnidadeNossa, resgatarNoShow, resgatarAppParceiro, semPresencaAutomatica, perguntarCheckinNoShow, resgatarObjetoPerdido, reservaWellhubSoSite, vagaLimpezaEquipe } from '@/lib/whatsapp/agente'
 import { diasHybridPrompt } from '@/lib/hibrido'
 
 const MODELO = 'claude-sonnet-4-6'
@@ -271,7 +271,7 @@ export async function responderInstagram(params: {
     // participação no drama e promessa da equipe ("vou garantir que chegue", "faz total
     // sentido", "merece atenção"...) antes de enviar.
     const limpo = semEsquecerHybrid(semNegarUnidadeNossa(semTransferirCredito(semInventarVerificacao(semPinheirosAtiva(semLamentacao(semCanalExterno(semValidacaoRetroativa(semRestricaoGoldClub(semPrazoRelogioCancel(semAdmitirCulpaCancel(semJanelaInventada(texto)))))))))))).trim()
-    return reservaWellhubSoSite(mensagem, resgatarObjetoPerdido(mensagem, semPresencaAutomatica(mensagem, resgatarAppParceiro(mensagem, resgatarNoShow(mensagem, perguntarCheckinNoShow(mensagem, resgatarHybrid(mensagem, limpo || `Pode mandar de novo? 😊 Se preferir um atendimento completo, chama no WhatsApp 👉 ${WHATSAPP_LINK}`, historico), historico), historico), historico), historico)), historico)
+    return vagaLimpezaEquipe(mensagem, reservaWellhubSoSite(mensagem, resgatarObjetoPerdido(mensagem, semPresencaAutomatica(mensagem, resgatarAppParceiro(mensagem, resgatarNoShow(mensagem, perguntarCheckinNoShow(mensagem, resgatarHybrid(mensagem, limpo || `Pode mandar de novo? 😊 Se preferir um atendimento completo, chama no WhatsApp 👉 ${WHATSAPP_LINK}`, historico), historico), historico), historico), historico)), historico), historico)
   }
 
   return `Deu um probleminha aqui 😅. Chama a gente no WhatsApp que resolvo na hora 👉 ${WHATSAPP_LINK}`
