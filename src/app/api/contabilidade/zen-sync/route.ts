@@ -2,9 +2,10 @@
 // contabilidade_documentos e guarda os PDFs no bucket financeiro-anexos.
 // SÓ LEITURA no Zen e não cria despesa: a despesa nasce quando alguém confere
 // e lança na tela (Fase 2). GET = cron da Vercel (Bearer CRON_SECRET).
+// POST = botão "Buscar agora" na tela Docs da contabilidade (admin/coordenadora; 21/12/2026).
 // ?desde=AAAA-MM-DD puxa desde essa data (carga inicial); padrão = últimos 45 dias.
 import { NextRequest, NextResponse } from 'next/server'
-import { supabaseAdmin } from '@/lib/api-admin'
+import { exigirAdmin, supabaseAdmin } from '@/lib/api-admin'
 import { PDFDocument } from 'pdf-lib'
 import { conciliarDocumentos, lerDocumentosPendentes } from '@/lib/contabilidade-conciliar'
 import { EMPRESAS_ZEN, SessaoZen, dataZen, ehZip, pdfsDoZip, refDownload, tipoDoDocumento, zenConfigurado } from '@/lib/zen'
@@ -48,6 +49,16 @@ export async function GET(req: NextRequest) {
   if (!CRON_SECRET || req.headers.get('authorization') !== `Bearer ${CRON_SECRET}`) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
   }
+  return sincronizar(req)
+}
+
+export async function POST(req: NextRequest) {
+  const { erro } = await exigirAdmin(req, supabaseAdmin(), ['admin', 'coordenadora'])
+  if (erro) return erro
+  return sincronizar(req)
+}
+
+async function sincronizar(req: NextRequest) {
   if (!zenConfigurado()) return NextResponse.json({ ok: true, pulado: 'sem ZEN_TOKEN' })
 
   const inicio = Date.now()

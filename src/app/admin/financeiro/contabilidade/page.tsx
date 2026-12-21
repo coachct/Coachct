@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import { useAuth } from '@/hooks/useAuth'
-import { FileText, Loader2, Receipt, Megaphone, ExternalLink, EyeOff, RotateCcw, CheckCircle2 } from 'lucide-react'
+import { FileText, Loader2, Receipt, Megaphone, ExternalLink, EyeOff, RotateCcw, CheckCircle2, RefreshCw } from 'lucide-react'
 
 const supabase = createClient()
 
@@ -47,6 +47,8 @@ export default function ContabilidadePage() {
   const [aba, setAba] = useState<'pagamento' | 'comunicado'>('pagamento')
   const [fSituacao, setFSituacao] = useState<'novo' | 'lancado' | 'ignorado'>('novo')
   const [ocupado, setOcupado] = useState<string | null>(null)
+  const [buscando, setBuscando] = useState(false)
+  const [msgBusca, setMsgBusca] = useState<string | null>(null)
 
   async function token(): Promise<string> {
     const { data } = await supabase.auth.getSession()
@@ -66,6 +68,23 @@ export default function ContabilidadePage() {
       setErro(e?.message || 'Não foi possível carregar.')
     } finally {
       setCarregando(false)
+    }
+  }
+
+  // Busca no Zen na hora, sem esperar a rotina das 7h (21/12/2026). Pode levar até ~1 min.
+  async function buscarAgora() {
+    setBuscando(true)
+    setMsgBusca(null)
+    try {
+      const r = await fetch('/api/contabilidade/zen-sync', { method: 'POST', headers: { Authorization: `Bearer ${await token()}` } })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok || j.ok === false) throw new Error(j.erro || j.error || 'Não foi possível buscar no Zen.')
+      setMsgBusca(j.pulado ? `Não busquei: ${j.pulado}.` : j.novos ? `${j.novos} documento(s) novo(s) do Zen.` : 'Nenhum documento novo no Zen.')
+      await carregar()
+    } catch (e: any) {
+      setMsgBusca(e?.message || 'Não foi possível buscar no Zen.')
+    } finally {
+      setBuscando(false)
     }
   }
 
@@ -128,6 +147,16 @@ export default function ContabilidadePage() {
               <p className="text-sm text-gray-500">O que a Contabem envia pelo Questor Zen, puxado todo dia às 7h</p>
             </div>
           </div>
+          <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={buscarAgora}
+            disabled={buscando}
+            title="Busca agora no Questor Zen os documentos novos da Contabem"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+          >
+            {buscando ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}
+            {buscando ? 'Buscando no Zen…' : 'Buscar agora'}
+          </button>
           {ultimaSync && (
             <span
               className={`rounded-full px-3 py-1 text-xs font-medium ${ultimaSync.ok ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}
@@ -136,7 +165,9 @@ export default function ContabilidadePage() {
               {ultimaSync.ok ? 'Última busca' : 'Falhou a busca'} · {fmtDataHora(ultimaSync.rodou_em)}
             </span>
           )}
+          </div>
         </div>
+        {msgBusca && <div className="mb-4 rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm text-gray-700">{msgBusca}</div>}
 
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <button
