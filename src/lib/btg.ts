@@ -25,7 +25,7 @@ export function btgDb(): SupabaseClient {
 export type AmbienteBTG = 'sandbox' | 'producao'
 
 export const BTG_REDIRECT_URI = 'https://www.justclubct.com.br/api/btg/callback'
-export const BTG_ESCOPOS = 'openid brn:btg:empresas:banking:payments'
+export const BTG_ESCOPOS = 'openid brn:btg:empresas:banking:payments brn:btg:empresas:banking:direct-debit.readonly brn:btg:empresas:banking:authorized-direct-debits.readonly'
 
 const HOSTS: Record<AmbienteBTG, { id: string; api: string }> = {
   sandbox: { id: 'https://id.sandbox.btgpactual.com', api: 'https://api.sandbox.empresas.btgpactual.com' },
