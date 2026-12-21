@@ -71,7 +71,7 @@ export async function pendenciasFinanceiro(supabase: SupabaseClient): Promise<Pe
   // 5) Boletos no DDA do BTG (não ocultos) ainda sem despesa lançada — 21/12/2026.
   const { data: dda } = await supabase.from('btg_dda')
     .select('valor, vencimento, emissor_nome').eq('ambiente', 'producao')
-    .eq('situacao', 'aberto').eq('oculto', false).is('despesa_id', null).order('vencimento')
+    .eq('situacao', 'aberto').eq('oculto', false).is('despesa_id', null).is('ciente_em', null).order('vencimento')
   if (dda?.length) {
     out.push({
       chave: `fin-dda:${hoje}`, grupo: 'financeiro', urgente: true, link: P,

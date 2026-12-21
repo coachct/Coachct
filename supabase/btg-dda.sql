@@ -27,3 +27,6 @@ create index if not exists btg_dda_situacao on btg_dda(situacao);
 alter table btg_dda enable row level security;
 drop policy if exists btg_dda_rh on btg_dda;
 create policy btg_dda_rh on btg_dda for select using (eh_rh());
+
+-- 21/12/2026: "Ciente" — boleto que não vou lançar sai do alerta do dashboard.
+alter table public.btg_dda add column if not exists ciente_em timestamptz;

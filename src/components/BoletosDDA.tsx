@@ -4,7 +4,7 @@
 // A leitura roda sozinha de hora em hora; o botão só adianta. Só Ricardo e Ju.
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Link2, Loader2, Plus, Receipt, X } from 'lucide-react'
+import { Check, Link2, Loader2, Plus, Receipt, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 
 type Boleto = {
@@ -17,6 +17,7 @@ type Boleto = {
   situacao: 'aberto' | 'pago' | 'expirado'
   saiu_em: string | null
   vinculo: 'auto' | 'manual' | null
+  ciente_em: string | null
   despesas: { descricao: string; pago: boolean } | null
 }
 type Desp = { id: string; descricao: string; valor: number; vencimento: string | null; pago: boolean }
@@ -42,7 +43,7 @@ export default function BoletosDDA() {
   const carregar = useCallback(async () => {
     const desde = new Date(Date.now() - 15 * 86400000).toISOString()
     const { data } = await supabase.from('btg_dda')
-      .select('id, valor, vencimento, emissor_nome, status_btg, oculto, situacao, saiu_em, vinculo, despesas(descricao, pago)')
+      .select('id, valor, vencimento, emissor_nome, status_btg, oculto, situacao, saiu_em, vinculo, ciente_em, despesas(descricao, pago)')
       .eq('ambiente', 'producao')
       .or(`situacao.eq.aberto,and(situacao.eq.pago,saiu_em.gte.${desde})`)
       .order('vencimento')
@@ -104,10 +105,28 @@ export default function BoletosDDA() {
     }
   }
 
+  async function marcarCiente(b: Boleto, ciente: boolean) {
+    setMsg(null)
+    try {
+      const { data: s } = await supabase.auth.getSession()
+      const r = await fetch('/api/btg/dda/ciente', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${s.session?.access_token || ''}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: b.id, ciente }),
+      })
+      const j = await r.json()
+      if (!r.ok) throw new Error(j.error || 'Não consegui salvar.')
+      setMsg(ciente ? `Ciente: ${b.emissor_nome || 'boleto'} saiu do alerta do dashboard.` : 'Ciente desfeito: o boleto volta ao alerta.')
+      await carregar()
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : 'Não consegui salvar.')
+    }
+  }
+
   const termo = busca.trim().toLowerCase()
   const visiveis = cands.filter((d) => !termo || d.descricao.toLowerCase().includes(termo) || String(d.valor).includes(termo.replace(',', '.'))).slice(0, 30)
 
-  const semDespesa = lista.filter((b) => b.situacao === 'aberto' && !b.despesas).length
+  const semDespesa = lista.filter((b) => b.situacao === 'aberto' && !b.despesas && !b.ciente_em).length
 
   return (
     <div className="mt-8 rounded-2xl border border-gray-200 bg-white">
@@ -159,9 +178,18 @@ export default function BoletosDDA() {
                   <div className="flex items-center gap-2">
                     {b.despesas
                       ? <span className="text-gray-700">{b.despesas.descricao}{b.despesas.pago && <span className="text-xs text-green-600"> · paga</span>}{b.vinculo === 'manual' && <span className="text-xs text-gray-400"> · à mão</span>}</span>
-                      : <span className="text-xs font-semibold text-red-600">Sem despesa</span>}
+                      : b.ciente_em
+                        ? <span className="inline-flex items-center gap-1 text-xs text-gray-500"><Check size={12} /> Ciente
+                            <button onClick={() => marcarCiente(b, false)} className="text-gray-400 underline hover:text-gray-700">desfazer</button></span>
+                        : <span className="text-xs font-semibold text-red-600">Sem despesa</span>}
+                    {!b.despesas && !b.ciente_em && b.situacao === 'aberto' && (
+                      <button onClick={() => marcarCiente(b, true)} title="Tirar do alerta sem lançar despesa"
+                        className="ml-auto inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2 py-0.5 text-xs text-gray-600 hover:bg-gray-50">
+                        <Check size={12} /> Ciente
+                      </button>
+                    )}
                     <button onClick={() => abrirLigar(b)} title={b.despesas ? 'Trocar ou desligar a despesa' : 'Ligar a uma despesa'}
-                      className="ml-auto inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2 py-0.5 text-xs text-gray-600 hover:bg-gray-50">
+                      className={`${!b.despesas && !b.ciente_em && b.situacao === 'aberto' ? '' : 'ml-auto '}inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2 py-0.5 text-xs text-gray-600 hover:bg-gray-50`}>
                       <Link2 size={12} /> {b.despesas ? 'Trocar' : 'Ligar ou criar'}
                     </button>
                   </div>
