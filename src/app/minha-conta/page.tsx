@@ -13,6 +13,7 @@ import ClubExtraCard from '@/components/ClubExtraCard'
 import AvisoCoachAusente from '@/components/AvisoCoachAusente'
 import RetrospectivaCard from '@/components/RetrospectivaCard'
 import PopupSuspensaoChargeback from '@/components/PopupSuspensaoChargeback'
+import { useCalendarioCelular, CalendarioTopo, CalendarioBotao } from '@/components/CalendarioCelular'
 import { numerarTreinosDoMes, PLANOS_SEM_TETO, poolReservaClub } from '@/lib/treinos-numero'
 import { temPlanoProAtivo } from '@/lib/planoPro'
 import { TEXTO_SEM_CANCELAMENTO } from '@/lib/utils'
@@ -174,6 +175,7 @@ export default function MinhaContaPage() {
   const irParaAba = (a: typeof aba) => { setAba(a); try { window.scrollTo({top:0,behavior:'smooth'}) } catch {} }
 
   const [modalCancelar, setModalCancelar] = useState<any>(null)
+  const calendario = useCalendarioCelular(cliente?.id, clubReservas)
   const [cancelando,    setCancelando]    = useState(false)
   const [erroCancelar,  setErroCancelar]  = useState('')
   const [modalSairFila, setModalSairFila] = useState<any>(null)
@@ -308,7 +310,7 @@ export default function MinhaContaPage() {
       // Club reservas futuras
       supabase.from('club_reservas').select(`
         id, status, tipo_credito, posicao, cancelado_em, classpass_nome, classpass_reserva_id,
-        club_ocorrencias!inner(id, data, sem_cancelamento, club_aulas(tipo, horario, unidade_id, unidades(nome)))
+        club_ocorrencias!inner(id, data, sem_cancelamento, club_aulas(tipo, horario, duracao_min, unidade_id, unidades(nome)))
       `).eq('cliente_id', cli.id).not('status','in','("cancelado")').gte('club_ocorrencias.data', hoje),
       // Club reservas passadas
       supabase.from('club_reservas').select(`
@@ -993,6 +995,13 @@ export default function MinhaContaPage() {
   const planosEncerradosLista = Object.entries(saldoAtual).filter(([p,i]:any)=>planoEncerrado(p,i))
 
   const tituloTreino = (item:any) => item.tipo==='club' ? (item.tipoAula ? tipoAulaLabel(item.tipoAula) : 'Aula') : 'Coach CT'
+  const botaoCalendario = (item:any) => (
+    <CalendarioBotao cal={calendario} treino={{
+      id: item.id, tipo: item.tipo, data: item.data, horario: item.horario,
+      titulo: tituloTreino(item), unidadeNome: item.unidadeNome,
+      duracaoMin: item.original?.club_ocorrencias?.club_aulas?.duracao_min ?? null,
+    }}/>
+  )
   const quandoTreino = (data:string) => data===hojeStr ? 'hoje' : data===amanhaStr ? 'amanhã' : ''
 
   // Próximo treino em destaque; os demais + a fila de espera numa lista curta.
@@ -1243,6 +1252,8 @@ export default function MinhaContaPage() {
               {feedFuturo.length>0 && <div style={{fontSize:12,color:'#666'}}>{feedFuturo.length} agendado{feedFuturo.length!==1?'s':''}</div>}
             </div>
 
+            <CalendarioTopo cal={calendario}/>
+
             {cliente?.is_classpass && feedFuturo.length>0 && (
               <div style={{marginBottom:'0.85rem'}}>
                 <input value={buscaClassPass} onChange={e=>setBuscaClassPass(e.target.value)}
@@ -1282,6 +1293,7 @@ export default function MinhaContaPage() {
                   {nomeClassPass(item)}
                   {chipsDoTreino(item)}
                   {botoesTreino(item, true)}
+                  {botaoCalendario(item)}
                 </div>
               )
             })()}
@@ -1331,6 +1343,7 @@ export default function MinhaContaPage() {
                           {nomeClassPass(item)}
                           {chipsDoTreino(item)}
                           {botoesTreino(item)}
+                          {botaoCalendario(item)}
                         </div>
                       )}
                     </div>
