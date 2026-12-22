@@ -1,6 +1,6 @@
 'use client'
 
-// Pagamentos do dia: despesas em aberto do dia com o Pix de cada beneficiário.
+// Pagamentos do dia: despesas em aberto do dia com o Pix de cada beneficiário ou o boleto.
 // Envia o lote ao BTG; os pagamentos ficam aguardando aprovação no app do BTG.
 // Nada aqui marca a despesa como paga. Só Ricardo e Ju.
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -21,11 +21,14 @@ type Linha = {
   forma: string | null
   beneficiario: { tipo: 'coach' | 'funcionario' | 'fornecedor'; nome: string } | null
   pix: { chave: string; tipo: string | null } | null
+  boleto: string | null
   envio: { status: string; enviadoEm: string; erro: string | null } | null
   elegivel: boolean
   motivo: string | null
   editavel: boolean
 }
+
+type Conferencia = { erro: string | null; aviso: string | null; recebedor: string | null; valorBTG: number | null }
 
 type Resposta = { data: string; hoje: string; ambiente: string; btgConectado: boolean; linhas: Linha[] }
 
@@ -67,6 +70,8 @@ export default function PagamentosDoDiaPage() {
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [confirmando, setConfirmando] = useState(false)
   const [enviando, setEnviando] = useState(false)
+  const [conferindo, setConferindo] = useState(false)
+  const [conf, setConf] = useState<Record<string, Conferencia>>({})
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null)
   const [consultando, setConsultando] = useState(false)
   const [escolhendo, setEscolhendo] = useState<Linha | null>(null)
@@ -115,6 +120,34 @@ export default function PagamentosDoDiaPage() {
     })
   }
 
+  const boletosSel = selecionadas.filter((l) => l.boleto)
+  const aEnviar = selecionadas.filter((l) => !l.boleto || (conf[l.id] && !conf[l.id].erro))
+  const totalEnviar = aEnviar.reduce((s, l) => s + l.valor, 0)
+
+  // Boletos são consultados no BTG (só leitura) antes de confirmar.
+  async function abrirConfirmacao() {
+    setMsg(null)
+    setConf({})
+    setConfirmando(true)
+    if (!boletosSel.length) return
+    setConferindo(true)
+    try {
+      const r = await fetch('/api/btg/pagamentos-do-dia', {
+        method: 'POST',
+        headers: { ...(await auth()), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ acao: 'conferir', despesaIds: boletosSel.map((l) => l.id) }),
+      })
+      const j = await r.json()
+      if (!r.ok) throw new Error(j.error || 'Falha ao conferir os boletos.')
+      setConf(j.boletos || {})
+    } catch (e) {
+      setConfirmando(false)
+      setMsg({ ok: false, texto: e instanceof Error ? e.message : 'Falha ao conferir os boletos.' })
+    } finally {
+      setConferindo(false)
+    }
+  }
+
   async function enviar() {
     setEnviando(true)
     setMsg(null)
@@ -122,7 +155,7 @@ export default function PagamentosDoDiaPage() {
       const r = await fetch('/api/btg/pagamentos-do-dia', {
         method: 'POST',
         headers: { ...(await auth()), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ despesaIds: selecionadas.map((l) => l.id) }),
+        body: JSON.stringify({ despesaIds: aEnviar.map((l) => l.id) }),
       })
       const j = await r.json()
       if (!r.ok) throw new Error(j.error || 'Falha ao enviar.')
@@ -192,7 +225,7 @@ export default function PagamentosDoDiaPage() {
               )}
             </h1>
             <p className="text-sm text-gray-500">
-              O que vence no dia, com o Pix de cada um. O lote vai para o BTG e só sai depois de aprovado no app do BTG. Quando o BTG confirma, a despesa é baixada como paga sozinha.
+              O que vence no dia, com o Pix de cada um ou o boleto. O lote vai para o BTG e só sai depois de aprovado no app do BTG. Quando o BTG confirma, a despesa é baixada como paga sozinha.
             </p>
           </div>
         </div>
@@ -209,7 +242,7 @@ export default function PagamentosDoDiaPage() {
           <button
             onClick={consultarBTG}
             disabled={consultando || !res?.btgConectado}
-            title="Consulta no BTG os Pix enviados e dá baixa nos que foram pagos. Também roda sozinho a cada 10 minutos."
+            title="Consulta no BTG os pagamentos enviados e dá baixa nos que foram pagos. Também roda sozinho a cada 10 minutos."
             className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
           >
             {consultando && <Loader2 size={14} className="animate-spin" />}
@@ -255,7 +288,7 @@ export default function PagamentosDoDiaPage() {
                   </th>
                   <th className="px-2 py-2">Beneficiário</th>
                   <th className="px-2 py-2">Despesa</th>
-                  <th className="px-2 py-2">Pix</th>
+                  <th className="px-2 py-2">Pix / boleto</th>
                   <th className="px-2 py-2 text-right">Valor</th>
                   <th className="px-4 py-2">Situação</th>
                 </tr>
@@ -294,7 +327,7 @@ export default function PagamentosDoDiaPage() {
                           {l.forma ? ` · ${l.forma}` : ''}
                         </span>
                       </td>
-                      <td className="px-2 py-2 text-xs">{l.pix ? mascararChave(l.pix.chave) : '—'}</td>
+                      <td className="px-2 py-2 text-xs">{l.boleto ? `Boleto …${l.boleto.slice(-14)}` : l.pix && l.forma?.toLowerCase() !== 'boleto' ? mascararChave(l.pix.chave) : '—'}</td>
                       <td className="px-2 py-2 text-right font-medium text-gray-900">{brl(l.valor)}</td>
                       <td className="px-4 py-2">
                         {st ? (
@@ -321,7 +354,7 @@ export default function PagamentosDoDiaPage() {
             {selecionadas.length} selecionado(s) · <strong>{brl(totalSel)}</strong>
           </span>
           <button
-            onClick={() => setConfirmando(true)}
+            onClick={abrirConfirmacao}
             disabled={!selecionadas.length || !res?.btgConectado || enviando}
             className="inline-flex items-center gap-2 rounded-xl bg-[#ff2d9b] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#e0277f] disabled:opacity-50"
           >
@@ -353,11 +386,28 @@ export default function PagamentosDoDiaPage() {
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
             <h2 className="text-lg font-bold text-gray-900">Enviar ao BTG?</h2>
             <p className="mt-2 text-sm text-gray-600">
-              {selecionadas.length} pagamento(s), total <strong>{brl(totalSel)}</strong>, com data de hoje.
+              {conferindo ? 'Conferindo os boletos no BTG…' : <>{aEnviar.length} pagamento(s), total <strong>{brl(totalEnviar)}</strong>, com data de hoje.</>}
               {res?.ambiente === 'sandbox'
                 ? ' Ambiente de TESTE: nenhum dinheiro se move.'
                 : ' Os pagamentos ficam aguardando aprovação no app do BTG; só saem depois de aprovados lá.'}
             </p>
+            {!conferindo && boletosSel.length > 0 && (
+              <ul className="mt-4 max-h-60 space-y-2 overflow-y-auto">
+                {boletosSel.map((l) => {
+                  const c = conf[l.id]
+                  return (
+                    <li key={l.id} className="rounded-xl border border-gray-200 px-3 py-2 text-xs text-gray-600">
+                      <span className="block font-medium text-gray-900">{l.descricao} · {brl(l.valor)}</span>
+                      {c?.recebedor && <span className="block">Recebedor no boleto: {c.recebedor}</span>}
+                      {c?.aviso && <span className="block text-amber-700">{c.aviso}</span>}
+                      {!c || c.erro
+                        ? <span className="block text-red-600">Não será enviado. {c?.erro || 'Sem resposta do BTG'}</span>
+                        : <span className="block text-green-700">Boleto conferido no BTG</span>}
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
             <div className="mt-6 flex justify-end gap-2">
               <button
                 onClick={() => setConfirmando(false)}
@@ -368,7 +418,7 @@ export default function PagamentosDoDiaPage() {
               </button>
               <button
                 onClick={enviar}
-                disabled={enviando}
+                disabled={enviando || conferindo || !aEnviar.length}
                 className="inline-flex items-center gap-2 rounded-xl bg-[#ff2d9b] px-4 py-2 text-sm font-semibold text-white hover:bg-[#e0277f] disabled:opacity-60"
               >
                 {enviando && <Loader2 size={16} className="animate-spin" />}

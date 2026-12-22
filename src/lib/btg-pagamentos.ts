@@ -6,11 +6,15 @@
 //   ficam aguardando aprovação no app/internet banking do BTG.
 // - Só entra no lote: despesa em aberto, com beneficiário ligado (coach,
 //   funcionário ou fornecedor), Pix ativo cadastrado e forma de pagamento que
-//   não seja boleto, débito automático ou cartão.
+//   não seja débito automático ou cartão.
+// - Boleto (22/12/2026): basta a linha digitável na observação da despesa. Antes de
+//   enviar, o boleto é consultado no BTG e o valor tem de bater com a despesa.
+//   Vai em chamada separada do Pix, para uma recusa não derrubar o outro.
 // - Uma despesa não pode ter dois envios "vivos" (índice único no banco).
 import { randomUUID } from 'crypto'
 import { SupabaseClient } from '@supabase/supabase-js'
 import { ambienteBTG, chamarBTG, empresaBTG } from '@/lib/btg'
+import { conferirBoleto, linhaDaObservacao, type ConferenciaBoleto } from '@/lib/btg-boleto'
 
 export type LinhaPagamento = {
   id: string
@@ -21,6 +25,8 @@ export type LinhaPagamento = {
   forma: string | null
   beneficiario: { tipo: 'coach' | 'funcionario' | 'fornecedor'; nome: string } | null
   pix: { chave: string; tipo: string | null } | null
+  /** Linha digitável (47 números) quando a forma é boleto. */
+  boleto: string | null
   envio: { status: string; enviadoEm: string; erro: string | null } | null
   elegivel: boolean
   motivo: string | null
@@ -31,7 +37,7 @@ export type LinhaPagamento = {
   _documento?: string | null
 }
 
-const FORMAS_FORA = ['boleto', 'débito automático', 'debito automatico', 'cartão', 'cartao']
+const FORMAS_FORA = ['débito automático', 'debito automatico', 'cartão', 'cartao']
 const VIVOS = ['enviado', 'aprovado', 'confirmado']
 
 const so = (s: string | null | undefined) => (s || '').replace(/\D/g, '')
@@ -67,7 +73,7 @@ export async function listarPagamentos(
 ): Promise<LinhaPagamento[]> {
   let q = supabase
     .from('despesas')
-    .select('id, descricao, valor, vencimento, origem, forma_pagamento, fornecedor_id, funcionario_id, coach_pagamento_id, beneficiario_coach_id')
+    .select('id, descricao, valor, vencimento, origem, forma_pagamento, observacao, fornecedor_id, funcionario_id, coach_pagamento_id, beneficiario_coach_id')
     .is('excluido_em', null)
     .eq('pago', false)
     .order('vencimento')
@@ -158,7 +164,9 @@ export async function listarPagamentos(
     const env = ultimoEnvio.get(d.id)
     const envio = env ? { status: env.status, enviadoEm: env.enviado_em, erro: env.erro } : null
     const pix = dado?.pix_chave ? { chave: dado.pix_chave, tipo: dado.pix_tipo } : null
-    const forma = (d.forma_pagamento || '').toLowerCase()
+    const forma = (d.forma_pagamento || '').trim().toLowerCase()
+    const ehBoleto = forma === 'boleto'
+    const bol = ehBoleto ? linhaDaObservacao(d.observacao) : { linha: null, motivo: null }
     const valor = Number(d.valor) || 0
     // O BTG exige o CPF/CNPJ de quem recebe (creditParty.taxId) e recusa o lote inteiro
     // se faltar em um item (21/12/2026). Chave Pix CPF/CNPJ já é o próprio documento.
@@ -169,6 +177,7 @@ export async function listarPagamentos(
     let motivo: string | null = null
     if (envio && VIVOS.includes(envio.status)) motivo = 'Já enviado ao BTG'
     else if (FORMAS_FORA.includes(forma)) motivo = `${d.forma_pagamento}: fora do lote`
+    else if (ehBoleto) motivo = bol.motivo || (valor <= 0 ? 'Valor zerado' : null)
     else if (!beneficiario) motivo = 'Sem beneficiário ligado'
     else if (!pix) motivo = 'Sem Pix cadastrado'
     else if (valor <= 0) motivo = 'Valor zerado'
@@ -183,6 +192,7 @@ export async function listarPagamentos(
       forma: d.forma_pagamento,
       beneficiario,
       pix,
+      boleto: bol.linha,
       envio,
       elegivel: !motivo,
       motivo,
@@ -203,6 +213,24 @@ function contaDebito(): { branchCode: string; number: string } {
   return { branchCode: agencia, number: conta }
 }
 
+/** Consulta no BTG os boletos pedidos (só leitura), para mostrar antes de confirmar o envio. */
+export async function conferirBoletos(
+  supabase: SupabaseClient,
+  linhas: LinhaPagamento[],
+): Promise<Map<string, ConferenciaBoleto>> {
+  const hoje = hojeSP()
+  const res = new Map<string, ConferenciaBoleto>()
+  const boletos = linhas.filter((l) => l.elegivel && l.boleto)
+  for (let i = 0; i < boletos.length; i += 5) {
+    await Promise.all(boletos.slice(i, i + 5).map(async (l) => {
+      // Só compara CNPJ quando quem recebe é um fornecedor cadastrado.
+      const doc = l.beneficiario?.tipo === 'fornecedor' ? l._documento ?? null : null
+      res.set(l.id, await conferirBoleto(supabase, l.boleto!, l.valor, hoje, doc))
+    }))
+  }
+  return res
+}
+
 export type ResultadoEnvio = { enviados: number; recusados: number; ignorados: number; erros: string[] }
 
 /** Envia ao BTG as despesas pedidas que ainda forem elegíveis (confere tudo de novo no servidor). */
@@ -217,8 +245,23 @@ export async function enviarLote(
   const elegiveis = linhas.filter((l) => l.elegivel)
   const res: ResultadoEnvio = { enviados: 0, recusados: 0, ignorados: despesaIds.length - elegiveis.length, erros: [] }
 
-  for (let i = 0; i < elegiveis.length; i += 20) {
-    const bloco = elegiveis.slice(i, i + 20)
+  // Boleto que não passa na consulta nem chega a ser enviado.
+  const conf = await conferirBoletos(supabase, elegiveis)
+  const boletos: LinhaPagamento[] = []
+  for (const l of elegiveis.filter((x) => x.boleto)) {
+    const erro = conf.get(l.id)?.erro
+    if (erro) {
+      res.recusados++
+      res.erros.push(`${l.descricao}: ${erro}`)
+    } else boletos.push(l)
+  }
+  const pixs = elegiveis.filter((l) => !l.boleto)
+  const blocos: LinhaPagamento[][] = []
+  for (const grupo of [pixs, boletos]) {
+    for (let i = 0; i < grupo.length; i += 20) blocos.push(grupo.slice(i, i + 20))
+  }
+
+  for (const bloco of blocos) {
 
     // 1) Reserva no banco ANTES de mandar: o índice único impede envio duplicado.
     const registros = bloco.map((l) => ({
@@ -226,8 +269,10 @@ export async function enviarLote(
       despesa_id: l.id,
       external_id: randomUUID(),
       valor: l.valor,
-      beneficiario_nome: l._titularNome || l.beneficiario!.nome,
-      pix_chave: normalizarChave(l.pix!.chave, l.pix!.tipo),
+      beneficiario_nome: (l.boleto && conf.get(l.id)?.recebedor) || l._titularNome || l.beneficiario?.nome || l.descricao,
+      tipo: l.boleto ? 'boleto' : 'pix',
+      pix_chave: l.boleto ? null : normalizarChave(l.pix!.chave, l.pix!.tipo),
+      linha_digitavel: l.boleto,
       data_pagamento: hoje,
       enviado_por: userId,
     }))
@@ -248,11 +293,15 @@ export async function enviarLote(
       const taxId = doc.get(r.despesa_id)
       return {
         tags: { externalId: r.external_id },
-        type: 'PIX_KEY',
-        detail: {
-          creditParty: { name: r.beneficiario_nome, ...(taxId ? { taxId } : {}) },
-          key: { value: r.pix_chave },
-        },
+        ...(r.linha_digitavel
+          ? { type: 'BANKSLIP', detail: { digitableLine: r.linha_digitavel } }
+          : {
+              type: 'PIX_KEY',
+              detail: {
+                creditParty: { name: r.beneficiario_nome, ...(taxId ? { taxId } : {}) },
+                key: { value: r.pix_chave },
+              },
+            }),
         description: 'Just Club & CT',
         // Produção recusa "invalid-json-schema-field" com travessão/acentos/R$ (17/12/2026):
         // só letras sem acento, números e pontuação simples, até 50 caracteres.
@@ -302,7 +351,8 @@ export async function enviarLote(
         const st = Number(it.statusCode || 0)
         if (st >= 400 || it.error) {
           novoStatus = 'recusado'
-          erro = String(it.error || it.message || `HTTP ${st}`).slice(0, 500)
+          const dets = Array.isArray(it.errors) ? it.errors.map((e: any) => e?.detail || e?.code).filter(Boolean).join(' · ') : ''
+          erro = String(dets || it.error || it.message || `HTTP ${st}`).slice(0, 500)
         }
       }
       const pid = itensResp?.[k] && (itensResp[k].paymentId || itensResp[k].id)

@@ -1,10 +1,11 @@
 // Tela "Pagamentos do dia". Só Ricardo e Ju.
 // GET  ?data=YYYY-MM-DD&atrasadas=1 → despesas em aberto com Pix e status de envio
+// POST { despesaIds, acao: 'conferir' } → consulta os boletos no BTG (só leitura, não envia)
 // POST { despesaIds: string[] }      → envia ao BTG (aguarda aprovação no app do BTG)
 import { NextRequest, NextResponse } from 'next/server'
 import { exigirRH } from '@/lib/rh-docs'
 import { ambienteBTG, btgDb, statusBTG } from '@/lib/btg'
-import { enviarLote, hojeSP, listarPagamentos } from '@/lib/btg-pagamentos'
+import { conferirBoletos, enviarLote, hojeSP, listarPagamentos } from '@/lib/btg-pagamentos'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -39,6 +40,10 @@ export async function POST(req: NextRequest) {
     const supabase = btgDb()
     const st = await statusBTG(supabase)
     if (!st.conectado) return NextResponse.json({ error: 'BTG não conectado.' }, { status: 400 })
+    if (body?.acao === 'conferir') {
+      const conf = await conferirBoletos(supabase, await listarPagamentos(supabase, hojeSP(), { ids }))
+      return NextResponse.json({ boletos: Object.fromEntries(conf) })
+    }
     return NextResponse.json(await enviarLote(supabase, ids, userId!))
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'erro' }, { status: 500 })
