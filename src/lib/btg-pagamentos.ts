@@ -24,6 +24,8 @@ export type LinhaPagamento = {
   envio: { status: string; enviadoEm: string; erro: string | null } | null
   elegivel: boolean
   motivo: string | null
+  /** Dá para escolher/trocar o beneficiário na tela (fora fechamento, folha e já enviados). */
+  editavel: boolean
   // Só servidor (não vai para a tela):
   _titularNome?: string
   _documento?: string | null
@@ -65,7 +67,7 @@ export async function listarPagamentos(
 ): Promise<LinhaPagamento[]> {
   let q = supabase
     .from('despesas')
-    .select('id, descricao, valor, vencimento, origem, forma_pagamento, fornecedor_id, funcionario_id, coach_pagamento_id')
+    .select('id, descricao, valor, vencimento, origem, forma_pagamento, fornecedor_id, funcionario_id, coach_pagamento_id, beneficiario_coach_id')
     .is('excluido_em', null)
     .eq('pago', false)
     .order('vencimento')
@@ -86,7 +88,7 @@ export async function listarPagamentos(
     : { data: [] as { id: string; coach_id: string }[] }
   const coachDe = new Map((cps || []).map((c) => [c.id, c.coach_id as string]))
 
-  const coachIds = uniq(Array.from(coachDe.values()))
+  const coachIds = uniq([...Array.from(coachDe.values()), ...lista.map((d) => d.beneficiario_coach_id)])
   const funcIds = uniq(lista.map((d) => d.funcionario_id))
   const fornIds = uniq(lista.map((d) => d.fornecedor_id))
 
@@ -136,7 +138,8 @@ export async function listarPagamentos(
     let beneficiario: LinhaPagamento['beneficiario'] = null
     let dado: Dado | undefined
     let documento: string | null = null
-    const coachId = d.coach_pagamento_id ? coachDe.get(d.coach_pagamento_id) : undefined
+    // Fechamento do coach; ou, em despesa avulsa, o coach escolhido na tela (22/12/2026).
+    const coachId = d.coach_pagamento_id ? coachDe.get(d.coach_pagamento_id) : d.beneficiario_coach_id
     if (coachId && mCoach.get(coachId)) {
       const p = mCoach.get(coachId)!
       beneficiario = { tipo: 'coach', nome: p.nome }
@@ -183,6 +186,7 @@ export async function listarPagamentos(
       envio,
       elegivel: !motivo,
       motivo,
+      editavel: !d.coach_pagamento_id && d.origem !== 'folha' && !(envio && VIVOS.includes(envio.status)),
       _titularNome: dado?.titular_nome || beneficiario?.nome,
       _documento: docFinal,
     }

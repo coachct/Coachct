@@ -10,6 +10,7 @@ import { createClient } from '@/lib/supabase'
 import { useAuth } from '@/hooks/useAuth'
 import { podeVerRH } from '@/lib/rh'
 import BoletosDDA from '@/components/BoletosDDA'
+import EscolherBeneficiario from '@/components/EscolherBeneficiario'
 
 type Linha = {
   id: string
@@ -23,6 +24,7 @@ type Linha = {
   envio: { status: string; enviadoEm: string; erro: string | null } | null
   elegivel: boolean
   motivo: string | null
+  editavel: boolean
 }
 
 type Resposta = { data: string; hoje: string; ambiente: string; btgConectado: boolean; linhas: Linha[] }
@@ -67,6 +69,7 @@ export default function PagamentosDoDiaPage() {
   const [enviando, setEnviando] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null)
   const [consultando, setConsultando] = useState(false)
+  const [escolhendo, setEscolhendo] = useState<Linha | null>(null)
 
   const auth = useCallback(async () => {
     const { data: s } = await supabase.auth.getSession()
@@ -273,6 +276,16 @@ export default function PagamentosDoDiaPage() {
                       <td className="px-2 py-2">
                         <span className="block font-medium text-gray-900">{l.beneficiario?.nome || '—'}</span>
                         <span className="text-xs text-gray-500">{l.beneficiario ? TIPO[l.beneficiario.tipo] : ''}</span>
+                        {l.editavel && (
+                          <button
+                            onClick={() => setEscolhendo(l)}
+                            className={l.beneficiario
+                              ? 'ml-2 text-xs text-gray-400 underline hover:text-gray-700'
+                              : 'mt-1 rounded-lg border border-[#ff2d9b] px-2 py-0.5 text-xs font-semibold text-[#ff2d9b] hover:bg-[#ff2d9b]/5'}
+                          >
+                            {l.beneficiario ? 'trocar' : 'Escolher beneficiário'}
+                          </button>
+                        )}
                       </td>
                       <td className="px-2 py-2">
                         <span className="block">{l.descricao}</span>
@@ -318,6 +331,22 @@ export default function PagamentosDoDiaPage() {
 
         <BoletosDDA />
       </div>
+
+      {escolhendo && (
+        <EscolherBeneficiario
+          despesa={escolhendo}
+          auth={auth}
+          onFechar={() => setEscolhendo(null)}
+          onSalvo={async (r) => {
+            setEscolhendo(null)
+            await carregar()
+            setMsg({
+              ok: r.elegivel,
+              texto: r.elegivel ? `${r.nome} ligado(a). Pronto para enviar ao BTG.` : `${r.nome} ligado(a), mas ainda não dá para enviar: ${r.motivo}.`,
+            })
+          }}
+        />
+      )}
 
       {confirmando && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
