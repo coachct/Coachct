@@ -1521,14 +1521,14 @@ function AulasPageInner() {
 
       {modalPreferencia && (
         <div style={{ position:'fixed', inset:0, background:'#000000dd', zIndex:100, display:'flex', alignItems:'center', justifyContent:'center', padding:'1.5rem' }}>
-          <div style={{ background:'#111', border:`1.5px solid ${ACCENT}55`, borderRadius:20, width:'100%', maxWidth:380, padding:'2rem', textAlign:'center' }}>
-            <div style={{ fontSize:14, color:'#fff', lineHeight:1.7, marginBottom:'1.5rem' }}>
+          <div style={{ position:'relative', background:'#111', border:`1.5px solid ${ACCENT}55`, borderRadius:20, width:'100%', maxWidth:380, padding:'2rem', textAlign:'center' }}>
+            <button aria-label="Fechar" onClick={() => setModalPreferencia(null)} style={{ position:'absolute', top:6, right:6, width:44, height:44, background:'transparent', border:'none', color:'#aaa', fontSize:20, lineHeight:1, cursor:'pointer', fontFamily:"'DM Sans', sans-serif" }}>✕</button>
+            <div style={{ fontSize:17, fontWeight:700, color:'#fff', lineHeight:1.5, margin:'1rem 0 1.5rem' }}>
               {modalPreferencia}
             </div>
             {modalPreferencia === MSG_QUEIMA_CEIA && (
-              <button onClick={() => router.push('/comprar')} style={{ width:'100%', background:ACCENT, border:'none', borderRadius:10, padding:'0.85rem', color:'#000', fontSize:14, fontWeight:700, cursor:'pointer', fontFamily:"'DM Sans', sans-serif", marginBottom:8 }}>Comprar</button>
+              <button onClick={() => router.push('/comprar')} style={{ width:'100%', background:'#f58ac0', border:'none', borderRadius:10, padding:'0.85rem', color:'#000', fontSize:14, fontWeight:700, cursor:'pointer', fontFamily:"'DM Sans', sans-serif" }}>Comprar</button>
             )}
-            <button onClick={() => setModalPreferencia(null)} style={{ width:'100%', background:'transparent', border:'1px solid #2a2a2a', borderRadius:10, padding:'0.85rem', color:'#555', fontSize:14, cursor:'pointer', fontFamily:"'DM Sans', sans-serif" }}>Fechar</button>
             {modalPreferencia === MSG_QUEIMA_CEIA && (
               <div style={{ fontSize:11, fontStyle:'italic', color:'#888', lineHeight:1.5, marginTop:'1rem' }}>*custa menos que um chocotone, e vale mais a pena 😂😉</div>
             )}
