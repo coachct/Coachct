@@ -6,6 +6,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { dataBR, passouDaJanela, ERRO_CAMPANHA_ENCERRADA } from '@/lib/summer'
 import { ehBlackFriday, bfResumoCheckout } from '@/lib/blackFriday'
 import { rastrear, sessaoId, origemSalva } from '@/lib/rastreio'
+import { TREINO_AVULSO_PRODUTO_ID } from '@/lib/utils'
 import { APP_PRO_PRODUTO_ID, carregarAppProOferta } from '@/lib/appPro'
 import { CLUB_EXTRA_PRODUTO_ID, carregarClubExtraOferta, ERRO_CLUB_EXTRA_NAO_ELEGIVEL } from '@/lib/clubExtra'
 
@@ -33,6 +34,9 @@ function CheckoutContent() {
   const { perfil, signIn } = useAuth()
   const searchParams = useSearchParams()
   const produtoId = searchParams.get('produto')
+  // Veio do aviso de aula exclusiva (/aulas): leva a aula até a tela de compra confirmada
+  const reservar = searchParams.get('reservar') || ''
+  const sufixoReserva = produtoId === TREINO_AVULSO_PRODUTO_ID && /^[0-9a-f-]{36}$/i.test(reservar) ? `&reservar=${reservar}` : ''
 
   const [produto, setProduto] = useState<any>(null)
   const [campanhaEncerrada, setCampanhaEncerrada] = useState(false)
@@ -140,7 +144,7 @@ function CheckoutContent() {
         parado = true
         clearInterval(timer)
         if (status === 'pago') {
-          router.push(`/comprar/sucesso?produto=${produtoId}&metodo=pix&pagamento=${pixPagamentoId}&total=${pixTotal}&qtd=${quantidade}`)
+          router.push(`/comprar/sucesso?produto=${produtoId}&metodo=pix&pagamento=${pixPagamentoId}&total=${pixTotal}&qtd=${quantidade}${sufixoReserva}`)
         } else if (status === 'cancelado') {
           // Cliente pagou no cartão (o PIX foi cancelado no Pagar.me): tira o QR
           // da tela e volta a mostrar as formas de pagamento.
@@ -343,7 +347,7 @@ function CheckoutContent() {
       }
 
       if (metodo === 'cartao' && data.cartao?.aprovado) {
-        router.push(`/comprar/sucesso?produto=${produtoId}&metodo=cartao&pagamento=${data.pagamento_id}&total=${valorFinal.toFixed(2)}&qtd=${qtdCompra}`)
+        router.push(`/comprar/sucesso?produto=${produtoId}&metodo=cartao&pagamento=${data.pagamento_id}&total=${valorFinal.toFixed(2)}&qtd=${qtdCompra}${sufixoReserva}`)
         return
       }
 

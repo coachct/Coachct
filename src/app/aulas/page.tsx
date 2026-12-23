@@ -176,6 +176,8 @@ function AulasPageInner() {
   const [prefBarradas, setPrefBarradas] = useState<Record<string, string>>({})
   // Texto do pop-up quando a janela barra quem está logado (null = fechado)
   const [modalPreferencia, setModalPreferencia] = useState<string | null>(null)
+  // Aula que abriu o aviso: segue no link do checkout para reservar direto depois da compra
+  const [ocPreferencia, setOcPreferencia] = useState('')
   // Aula já no calendário mas com reserva ainda fechada (abre_em): mostra o texto no lugar do botão
   const [prefAbreEm, setPrefAbreEm] = useState<Record<string, string>>({})
   // Janelas "só Treino Avulso" (ex.: Hybrid 25/12): ocorrência → libera_em
@@ -252,6 +254,7 @@ function AulasPageInner() {
         }).catch(() => {})
       } catch {}
     }
+    setOcPreferencia(oc.id)
     setModalPreferencia(prefSoAvulso[oc?.id]
       ? (exclusiva
           ? (oc.data === '2026-12-25' ? MSG_QUEIMA_CEIA : 'Esta aula é exclusiva para reservas com o produto "Treino Avulso".')
@@ -1527,7 +1530,7 @@ function AulasPageInner() {
               {modalPreferencia}
             </div>
             {modalPreferencia === MSG_QUEIMA_CEIA && (
-              <button onClick={() => router.push(`/comprar/checkout?produto=${TREINO_AVULSO_PRODUTO_ID}`)} style={{ width:'100%', background:'#ff2d9b1a', border:'1px solid #ff2d9b40', borderRadius:10, padding:'0.85rem', color:'#e8a0c4', fontSize:14, fontWeight:700, cursor:'pointer', fontFamily:"'DM Sans', sans-serif" }}>Comprar</button>
+              <button onClick={() => router.push(`/comprar/checkout?produto=${TREINO_AVULSO_PRODUTO_ID}&reservar=${ocPreferencia}`)} style={{ width:'100%', background:'#ff2d9b1a', border:'1px solid #ff2d9b40', borderRadius:10, padding:'0.85rem', color:'#e8a0c4', fontSize:14, fontWeight:700, cursor:'pointer', fontFamily:"'DM Sans', sans-serif" }}>Comprar</button>
             )}
             {modalPreferencia === MSG_QUEIMA_CEIA && (
               <div style={{ fontSize:11, fontStyle:'italic', color:'#888', lineHeight:1.5, marginTop:'1rem' }}>*custa menos que um chocotone, e vale mais a pena 😂😉</div>

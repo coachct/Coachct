@@ -4,6 +4,8 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
 import { useAuth } from '@/hooks/useAuth'
 import { CAMPANHA_SUMMER, dataBR } from '@/lib/summer'
+import { TREINO_AVULSO_PRODUTO_ID } from '@/lib/utils'
+import ReservaPosCompra from '@/components/ReservaPosCompra'
 
 const ACCENT = '#ff2d9b'
 const SUCCESS = '#22c55e'
@@ -31,6 +33,10 @@ function SucessoContent() {
   const totalParam = searchParams.get('total')
   // Quantidade comprada (Treino Avulso / crédito extra podem vir em lote).
   const qtd = Math.max(1, Number(searchParams.get('qtd')) || 1)
+
+  // Compra feita pelo aviso de aula exclusiva: confirma a reserva aqui mesmo
+  const reservarParam = searchParams.get('reservar') || ''
+  const reservar = produtoId === TREINO_AVULSO_PRODUTO_ID && /^[0-9a-f-]{36}$/i.test(reservarParam) ? reservarParam : ''
 
   const [produto, setProduto] = useState<any>(null)
   const [loading, setLoading] = useState(true)
@@ -143,6 +149,8 @@ function SucessoContent() {
           </div>
         </div>
 
+        {reservar && perfil?.role === 'cliente' && <ReservaPosCompra ocorrenciaId={reservar} perfilId={perfil.id} />}
+
         {/* RESUMO DO PEDIDO */}
         {produto && (
           <div style={{ background: '#111', border: '1px solid #222', borderRadius: 16, padding: '1.5rem 2rem', marginBottom: '1rem', animation: 'fadeUp 0.5s ease-out 0.5s both' }}>
@@ -230,7 +238,7 @@ function SucessoContent() {
         )}
 
         {/* PRÓXIMOS PASSOS REAIS */}
-        <div style={{ background: '#111', border: `1px solid ${ACCENT}40`, borderRadius: 16, padding: '1.5rem 2rem', marginBottom: '2rem', animation: 'fadeUp 0.5s ease-out 0.7s both' }}>
+        {!reservar && <div style={{ background: '#111', border: `1px solid ${ACCENT}40`, borderRadius: 16, padding: '1.5rem 2rem', marginBottom: '2rem', animation: 'fadeUp 0.5s ease-out 0.7s both' }}>
           <div style={{ fontSize: 11, textTransform: 'uppercase' as const, letterSpacing: 2, color: ACCENT, marginBottom: '1rem', fontFamily: "'DM Mono', monospace" }}>
             Próximos passos
           </div>
@@ -273,17 +281,17 @@ function SucessoContent() {
               </>
             )}
           </div>
-        </div>
+        </div>}
 
         {/* BOTÕES DE AÇÃO */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, animation: 'fadeUp 0.5s ease-out 0.9s both' }}>
           {perfil?.role === 'cliente' ? (
             <>
-              <button onClick={() => router.push(ehSummer ? '/aulas' : ehAcesso ? '/minha-conta' : '/agendar')}
+              {!reservar && <button onClick={() => router.push(ehSummer ? '/aulas' : ehAcesso ? '/minha-conta' : '/agendar')}
                 className="btn-primary-h"
                 style={{ width: '100%', background: ACCENT, color: '#fff', border: 'none', borderRadius: 12, padding: '1rem', fontWeight: 700, fontSize: 16, cursor: 'pointer', fontFamily: "'DM Sans', sans-serif" }}>
                 {ehSummer ? 'Ver calendário de aulas →' : ehAcesso ? 'Ir para minha conta →' : 'Agendar Coach CT →'}
-              </button>
+              </button>}
               <button onClick={() => router.push('/minha-conta')}
                 className="btn-ghost-h"
                 style={{ width: '100%', background: 'transparent', color: '#aaa', border: '1.5px solid #333', borderRadius: 12, padding: '0.9rem', fontWeight: 600, fontSize: 14, cursor: 'pointer', fontFamily: "'DM Sans', sans-serif" }}>
