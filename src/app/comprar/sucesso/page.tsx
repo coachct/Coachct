@@ -307,11 +307,6 @@ function SucessoContent() {
           )}
         </div>
 
-        {/* RODAPÉ DISCRETO */}
-        <div style={{ textAlign: 'center' as const, marginTop: '3rem', fontSize: 12, color: '#555', animation: 'fadeUp 0.5s ease-out 1.1s both' }}>
-          Algum problema com sua compra? <a href="https://wa.me/5511999999999" target="_blank" rel="noopener noreferrer" style={{ color: ACCENT, textDecoration: 'none', fontWeight: 600 }}>Fale com a gente</a>
-        </div>
-
       </div>
     </div>
   )
