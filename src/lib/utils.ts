@@ -73,6 +73,7 @@ export function perfLabel(ocupacaoPct: number): { txt: string; color: string } {
 // Travas de regra levantadas pelos triggers do banco, já com o texto pronto em
 // português depois do prefixo técnico:
 //   APP_1_POR_DIA        — um treino por dia por app (Wellhub/TotalPass)
+//   TETO_MES_APP         — acabou o saldo do app (Wellhub/TotalPass) no mês da aula
 //   ILIMITADO_1_POR_AULA — plano ilimitado vale uma posição por aula
 //   ILIMITADO_FIM_PLANO  — crédito do ilimitado não paga aula depois do fim do plano
 // Aqui só tiramos o prefixo pra mostrar pro aluno.
@@ -86,6 +87,7 @@ export const TREINO_AVULSO_PRODUTO_ID = '1941646d-98bf-45a1-a27b-7cce1c5243ae'
 export const TEXTO_SEM_CANCELAMENTO = 'Esse treino não permite cancelamento, só confirme sua reserva quando tiver 100% de certeza do comparecimento. uma vez reservada, não é possível cancelar, em nenhum prazo — mesmo reservando com dias de antecedência. Se não comparecer, o crédito será consumido.'
 const TRAVAS_NEGOCIO: Record<string, string> = {
   APP_1_POR_DIA: 'Você já tem um treino nesse dia com esse app. Cada app permite apenas um treino por dia, em qualquer unidade.',
+  TETO_MES_APP: 'Você não tem saldo nesse plano para reservar essa aula.',
   CT_1_POR_DIA: 'Você já tem um treino agendado no Coach CT nesse dia. É permitido apenas um agendamento por dia.',
   CT_DIA_NAO_ABERTO: 'Esse dia ainda não abriu para agendamento.',
   CT_HORARIO_LOTADO: 'Esse horário acabou de lotar. Escolha outro horário ou entre na fila de espera.',
