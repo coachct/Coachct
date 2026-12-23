@@ -1527,7 +1527,7 @@ function AulasPageInner() {
               {modalPreferencia}
             </div>
             {modalPreferencia === MSG_QUEIMA_CEIA && (
-              <button onClick={() => router.push('/comprar')} style={{ width:'100%', background:'#f58ac0', border:'none', borderRadius:10, padding:'0.85rem', color:'#000', fontSize:14, fontWeight:700, cursor:'pointer', fontFamily:"'DM Sans', sans-serif" }}>Comprar</button>
+              <button onClick={() => router.push('/comprar')} style={{ width:'100%', background:'#ff2d9b1a', border:'1px solid #ff2d9b40', borderRadius:10, padding:'0.85rem', color:'#e8a0c4', fontSize:14, fontWeight:700, cursor:'pointer', fontFamily:"'DM Sans', sans-serif" }}>Comprar</button>
             )}
             {modalPreferencia === MSG_QUEIMA_CEIA && (
               <div style={{ fontSize:11, fontStyle:'italic', color:'#888', lineHeight:1.5, marginTop:'1rem' }}>*custa menos que um chocotone, e vale mais a pena 😂😉</div>
