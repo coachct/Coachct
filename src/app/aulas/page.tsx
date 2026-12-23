@@ -15,7 +15,7 @@ import { enqueteDoHorario } from '@/lib/enquete-horario'
 import { aulaEncerrada, aulaJaComecou, dataHojeSP, hojeSP, filaEncerrada } from '@/lib/tempo'
 import { PINHEIROS_ID, pinheirosNoSite } from '@/lib/pinheiros'
 import AvisoCancelamento from '@/components/AvisoCancelamento'
-import { mensagemTravaApp, MSG_PREFERENCIA_FREQUENTES, MSG_QUEIMA_CEIA, TEXTO_SEM_CANCELAMENTO } from '@/lib/utils'
+import { mensagemTravaApp, MSG_PREFERENCIA_FREQUENTES, MSG_QUEIMA_CEIA, TREINO_AVULSO_PRODUTO_ID, TEXTO_SEM_CANCELAMENTO } from '@/lib/utils'
 import ModalPlanoParceiro from '@/components/ModalPlanoParceiro'
 import PopupSuspensaoChargeback from '@/components/PopupSuspensaoChargeback'
 import { appDoTipoCredito, appsComPlanoInformado, gravarPlanoParceiro, type AppParceiro } from '@/lib/plano-parceiro'
@@ -1527,7 +1527,7 @@ function AulasPageInner() {
               {modalPreferencia}
             </div>
             {modalPreferencia === MSG_QUEIMA_CEIA && (
-              <button onClick={() => router.push('/comprar')} style={{ width:'100%', background:'#ff2d9b1a', border:'1px solid #ff2d9b40', borderRadius:10, padding:'0.85rem', color:'#e8a0c4', fontSize:14, fontWeight:700, cursor:'pointer', fontFamily:"'DM Sans', sans-serif" }}>Comprar</button>
+              <button onClick={() => router.push(`/comprar/checkout?produto=${TREINO_AVULSO_PRODUTO_ID}`)} style={{ width:'100%', background:'#ff2d9b1a', border:'1px solid #ff2d9b40', borderRadius:10, padding:'0.85rem', color:'#e8a0c4', fontSize:14, fontWeight:700, cursor:'pointer', fontFamily:"'DM Sans', sans-serif" }}>Comprar</button>
             )}
             {modalPreferencia === MSG_QUEIMA_CEIA && (
               <div style={{ fontSize:11, fontStyle:'italic', color:'#888', lineHeight:1.5, marginTop:'1rem' }}>*custa menos que um chocotone, e vale mais a pena 😂😉</div>
