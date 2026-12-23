@@ -78,6 +78,8 @@ export function perfLabel(ocupacaoPct: number): { txt: string; color: string } {
 // Aqui só tiramos o prefixo pra mostrar pro aluno.
 // Janela preferencial das aulas inaugurais do Running & Hybrid de 29/11 (texto do Ricardo).
 export const MSG_PREFERENCIA_FREQUENTES = 'Ops, somente clientes Just frequentes, possuem preferencia de agendamento até dia 26/11 às 12:00. Após isso, todos conseguem agendar livremente.'
+// Running & Hybrid de 25/12/2026, só Treino Avulso (texto do Ricardo, 23/12). Mesmo texto em club_preferencia_msg.
+export const MSG_QUEIMA_CEIA = 'Treino especial Queima-ceia, reservas somente com Treino Avulso.'
 // Aula com club_ocorrencias.sem_cancelamento (ex.: Hybrid 25/12): modal antes de reservar e aviso no Cancelar.
 export const TEXTO_SEM_CANCELAMENTO = 'Esse treino não permite cancelamento, só confirme sua reserva quando tiver 100% de certeza do comparecimento. uma vez reservada, não é possível cancelar, em nenhum prazo — mesmo reservando com dias de antecedência. Se não comparecer, o crédito será consumido.'
 const TRAVAS_NEGOCIO: Record<string, string> = {

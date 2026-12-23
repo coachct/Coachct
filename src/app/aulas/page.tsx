@@ -15,7 +15,7 @@ import { enqueteDoHorario } from '@/lib/enquete-horario'
 import { aulaEncerrada, aulaJaComecou, dataHojeSP, hojeSP, filaEncerrada } from '@/lib/tempo'
 import { PINHEIROS_ID, pinheirosNoSite } from '@/lib/pinheiros'
 import AvisoCancelamento from '@/components/AvisoCancelamento'
-import { mensagemTravaApp, MSG_PREFERENCIA_FREQUENTES, TEXTO_SEM_CANCELAMENTO } from '@/lib/utils'
+import { mensagemTravaApp, MSG_PREFERENCIA_FREQUENTES, MSG_QUEIMA_CEIA, TEXTO_SEM_CANCELAMENTO } from '@/lib/utils'
 import ModalPlanoParceiro from '@/components/ModalPlanoParceiro'
 import PopupSuspensaoChargeback from '@/components/PopupSuspensaoChargeback'
 import { appDoTipoCredito, appsComPlanoInformado, gravarPlanoParceiro, type AppParceiro } from '@/lib/plano-parceiro'
@@ -254,7 +254,7 @@ function AulasPageInner() {
     }
     setModalPreferencia(prefSoAvulso[oc?.id]
       ? (exclusiva
-          ? 'Esta aula é exclusiva para reservas com o produto "Treino Avulso".'
+          ? (oc.data === '2026-12-25' ? MSG_QUEIMA_CEIA : 'Esta aula é exclusiva para reservas com o produto "Treino Avulso".')
           : `Até ${fmtDiaHora(libera)}, esta aula é exclusiva para reservas com o produto "Treino Avulso". Pacotes, planos e apps liberam a partir dessa data.`)
       : MSG_PREFERENCIA_FREQUENTES)
     return true
@@ -1525,7 +1525,13 @@ function AulasPageInner() {
             <div style={{ fontSize:14, color:'#fff', lineHeight:1.7, marginBottom:'1.5rem' }}>
               {modalPreferencia}
             </div>
+            {modalPreferencia === MSG_QUEIMA_CEIA && (
+              <button onClick={() => router.push('/comprar')} style={{ width:'100%', background:ACCENT, border:'none', borderRadius:10, padding:'0.85rem', color:'#000', fontSize:14, fontWeight:700, cursor:'pointer', fontFamily:"'DM Sans', sans-serif", marginBottom:8 }}>Comprar</button>
+            )}
             <button onClick={() => setModalPreferencia(null)} style={{ width:'100%', background:'transparent', border:'1px solid #2a2a2a', borderRadius:10, padding:'0.85rem', color:'#555', fontSize:14, cursor:'pointer', fontFamily:"'DM Sans', sans-serif" }}>Fechar</button>
+            {modalPreferencia === MSG_QUEIMA_CEIA && (
+              <div style={{ fontSize:11, fontStyle:'italic', color:'#888', lineHeight:1.5, marginTop:'1rem' }}>*custa menos que um chocotone, e vale mais a pena 😂😉</div>
+            )}
           </div>
         </div>
       )}
