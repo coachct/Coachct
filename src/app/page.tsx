@@ -165,19 +165,6 @@ export default function LandingPage() {
         <SummerBanner />
         {/* Campanha Black November — some sozinha depois de 30/11 */}
         <BlackNovemberBanner />
-        {/* Queima Ceia — treino de 25/12: arte larga no computador, estreita no celular */}
-        <div style={{ maxWidth: 1100, margin: '0 auto', padding: '2rem 2.5rem 1rem' }} className="hybrid-breve-wrap">
-          <picture>
-            <source media="(max-width: 768px)" srcSet="/queima-ceia-mobile.webp" width={1024} height={1536} />
-            <img
-              src="/queima-ceia-desktop.webp"
-              alt="Pode comer seu chocotone à vontade. A gente não vai te deixar na mão. 25/12 é noix! Queima Ceia — Running & Hybrid, 25/12 às 10h. Reservas somente com treino avulso."
-              width={2079}
-              height={756}
-              style={{ display: 'block', width: '100%', height: 'auto', borderRadius: 18, border: '1px solid #222' }}
-            />
-          </picture>
-        </div>
         {/* Running & Hybrid — em breve: imagem com "Saiba mais" levando à página explicativa */}
         <div style={{ maxWidth: 1100, margin: '0 auto', padding: '2rem 2.5rem 1rem' }} className="hybrid-breve-wrap">
           <a href="/running-hybrid" style={{ position: 'relative', display: 'block' }} className="hybrid-breve-link">
