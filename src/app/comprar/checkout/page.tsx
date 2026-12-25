@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState, Suspense } from 'react'
+import { useEffect, useRef, useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
 import { useAuth } from '@/hooks/useAuth'
@@ -7,6 +7,7 @@ import { dataBR, passouDaJanela, ERRO_CAMPANHA_ENCERRADA } from '@/lib/summer'
 import { ehBlackFriday, bfResumoCheckout } from '@/lib/blackFriday'
 import { rastrear, sessaoId, origemSalva } from '@/lib/rastreio'
 import { TREINO_AVULSO_PRODUTO_ID } from '@/lib/utils'
+import { salvarPixAberto, lerPixAberto, limparPixAberto } from '@/lib/pixAberto'
 import { APP_PRO_PRODUTO_ID, carregarAppProOferta } from '@/lib/appPro'
 import { CLUB_EXTRA_PRODUTO_ID, carregarClubExtraOferta, ERRO_CLUB_EXTRA_NAO_ELEGIVEL } from '@/lib/clubExtra'
 
@@ -58,7 +59,8 @@ function CheckoutContent() {
   const [pixQrCode, setPixQrCode] = useState('')
   const [pixQrCodeUrl, setPixQrCodeUrl] = useState('')
   const [pixPagamentoId, setPixPagamentoId] = useState('')
-  const [pixTotal, setPixTotal] = useState('')
+  const [pixDestino, setPixDestino] = useState('')
+  const pixRetomado = useRef(false)
 
   // Cartão
   const [cartaoNumero, setCartaoNumero] = useState('')
@@ -143,8 +145,9 @@ function CheckoutContent() {
         if (status === 'pendente') return
         parado = true
         clearInterval(timer)
+        limparPixAberto()
         if (status === 'pago') {
-          router.push(`/comprar/sucesso?produto=${produtoId}&metodo=pix&pagamento=${pixPagamentoId}&total=${pixTotal}&qtd=${quantidade}${sufixoReserva}`)
+          router.push(pixDestino)
         } else if (status === 'cancelado') {
           // Cliente pagou no cartão (o PIX foi cancelado no Pagar.me): tira o QR
           // da tela e volta a mostrar as formas de pagamento.
@@ -193,8 +196,51 @@ function CheckoutContent() {
       .maybeSingle()
     if (data) {
       setCliente(data)
+      if (await retomarPix(data.id)) return
       setEtapa('pagamento')
     }
+  }
+
+  // Voltou do app do banco e a página recarregou: retoma o PIX em aberto. Pago
+  // segue para a compra confirmada; pendente volta a mostrar o QR e a consultar.
+  async function retomarPix(clienteId: string): Promise<boolean> {
+    if (pixRetomado.current) return true
+    const pix = lerPixAberto(clienteId, produtoId)
+    if (!pix) return false
+    pixRetomado.current = true
+    setEtapa('processando')
+    let status = 'pendente' // sem resposta: mostra o QR e deixa a consulta seguir
+    try {
+      const res = await fetch(`/api/pagamento/status?id=${pix.id}`, { cache: 'no-store' })
+      if (res.ok) status = (await res.json()).status
+      else if (res.status === 404) status = 'inexistente'
+    } catch {}
+    if (status === 'pago') {
+      limparPixAberto()
+      router.push(pix.destino)
+      return true
+    }
+    if (status === 'pendente') {
+      setMetodo('pix')
+      setQuantidade(pix.quantidade)
+      setPixQrCode(pix.qrCode)
+      setPixQrCodeUrl(pix.qrCodeUrl)
+      setPixDestino(pix.destino)
+      setPixPagamentoId(pix.id)
+    } else {
+      limparPixAberto()
+    }
+    setEtapa('pagamento')
+    return true
+  }
+
+  // Desistiu do PIX: volta às formas de pagamento. Se pagar no cartão, a API
+  // cancela o PIX em aberto antes de cobrar.
+  function trocarFormaPagamento() {
+    limparPixAberto()
+    setPixQrCode('')
+    setPixQrCodeUrl('')
+    setPixPagamentoId('')
   }
 
   function formatarCPF(v: string) {
@@ -360,8 +406,15 @@ function CheckoutContent() {
       if (metodo === 'pix' && data.pix?.qr_code) {
         setPixQrCode(data.pix.qr_code)
         setPixQrCodeUrl(data.pix.qr_code_url)
+        const total = valorFinal.toFixed(2)
+        const destino = `/comprar/sucesso?produto=${produtoId}&metodo=pix&pagamento=${data.pagamento_id}&total=${total}&qtd=${qtdCompra}${sufixoReserva}`
+        setPixDestino(destino)
         setPixPagamentoId(data.pagamento_id)
-        setPixTotal(valorFinal.toFixed(2))
+        salvarPixAberto({
+          id: data.pagamento_id, clienteId: cliente.id, produtoId: produtoId || '',
+          qrCode: data.pix.qr_code, qrCodeUrl: data.pix.qr_code_url || '',
+          total, quantidade: qtdCompra, destino,
+        })
         setEtapa('pagamento')
         return
       }
@@ -651,6 +704,10 @@ function CheckoutContent() {
                   Copiar código PIX
                 </button>
                 <div style={{ fontSize: 12, color: '#555', marginTop: '1rem' }}>Após o pagamento, seus créditos serão liberados automaticamente.</div>
+                <button type="button" onClick={trocarFormaPagamento}
+                  style={{ background: 'transparent', border: 'none', color: '#888', fontSize: 13, textDecoration: 'underline', cursor: 'pointer', marginTop: '1rem', fontFamily: "'DM Sans', sans-serif" }}>
+                  Pagar de outra forma
+                </button>
               </div>
             )}
 
