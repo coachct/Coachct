@@ -6,7 +6,7 @@ import { SkipBack, SkipForward, Play, Pause, RotateCcw, Maximize, X } from 'luci
 import {
   Treino, Bloco, EstacaoRow, Segmento,
   linhaDoTempo, mmss, estacoesChao, rodizioChaoLigado, ordemCircuito, codChao, SALA_CHAO, circuitoPorCodigo, nomeNaSala,
-  nomeEstacao, labelEstacao, MODOS_DUPLA, temTransicaoVariada,
+  nomeEstacao, labelEstacao, MODOS_DUPLA, temTransicaoVariada, temSalas,
 } from '@/lib/hibrido'
 import { Pictograma, itensAquecimento } from './Pictogramas'
 
@@ -262,11 +262,12 @@ export default function Player({ treino: t, onFechar, cabecalho }: {
   const mapaCodigos = !!blocoAtual && blocoAtual.formato === 'grupos_ab' && estacoesChao(blocoAtual).some(e => e.esteira?.trim())
   // Sala com os 5 códigos: em cima E2, E3, E4; embaixo E1, relógio, E5
   // Padrão em qualquer faixa (30/11, Ricardo): vale mesmo sem texto de esteira por código
-  const salaEmVoltaBloco = !!blocoAtual && blocoAtual.formato === 'grupos_ab' && estacoesChao(blocoAtual).length === 5 && !(seg.tipo === 'transicao' && seg.fimBloco)
+  const salaEmVoltaBloco = !!blocoAtual && blocoAtual.formato === 'grupos_ab' && (estacoesChao(blocoAtual).length === 5 || temSalas(blocoAtual)) && !(seg.tipo === 'transicao' && seg.fimBloco)
   // Explicação: mesmo mapa da sala, com o primeiro bloco que tem os 5 códigos
+  // Treino especial (blocos com salas): o intervalo entre os blocos já mostra o mapa do próximo
   const blocoExplicacao = !fim && seg.tipo === 'explicacao'
-    ? t.blocos.find(b => b.formato === 'grupos_ab' && estacoesChao(b).length === 5) || null
-    : null
+    ? t.blocos.find(b => b.formato === 'grupos_ab' && (estacoesChao(b).length === 5 || temSalas(b))) || null
+    : proximoEspecial(seg, t)
   const salaEmVolta = salaEmVoltaBloco || !!blocoExplicacao
   const relogioCentro = salaEmVolta ? (
     <div className={`${G} font-bold leading-none tabular-nums text-[calc(var(--u)*11.5)] ${seg1 <= 3 && rodando ? 'text-[#ff8a9a] animate-pulse' : corRelogio(seg)}`}>
@@ -379,9 +380,18 @@ function blocoDe(seg: Segmento, t: Treino): Bloco | null {
   return seg.tipo === 'etapa' || seg.tipo === 'transicao' ? t.blocos[seg.bloco] : null
 }
 
+// Intervalo entre blocos de um treino especial: devolve o bloco que vem a seguir
+function proximoEspecial(seg: Segmento | undefined, t: Treino): Bloco | null {
+  if (!seg || seg.tipo !== 'transicao' || !seg.fimBloco) return null
+  const prox = t.blocos[seg.bloco + 1]
+  return temSalas(prox) ? prox : null
+}
+
 function tituloSeg(seg: Segmento, t: Treino) {
   if (seg.tipo === 'aquecimento') return 'Abertura · aquecimento'
   if (seg.tipo === 'explicacao') return 'Abertura · explicação e arrumação'
+  const prox = proximoEspecial(seg, t)
+  if (prox) return `Explicação · ${prox.nome}`
   const b = t.blocos[seg.bloco]
   return `Bloco ${seg.bloco + 1}${b.nome ? ` · ${b.nome}` : ''} · round ${seg.round} de ${b.rounds} · etapa ${seg.etapa + 1} de ${seg.etapasBloco}`
 }
@@ -517,8 +527,14 @@ function SalaEmVolta({ b, relogio, tempo }: { b: Bloco; relogio: React.ReactNode
   // Sem texto de esteira por código: usa o que estiver escrito na linha da corrida (senão "—")
   const corridaGeral = b.estacoes.find(e => e.estacao === 'corrida')
   const esteiraGeral = [corridaGeral?.instrucao, corridaGeral?.meta].filter(Boolean).join(' · ')
+  // p = código da sala (0 = E1). Com salas próprias, acha a linha daquele código; o que sobra mostra o nome do bloco
   const card = (p: number) => {
-    const e = chao[p]
+    const e = temSalas(b) ? chao[b.rodizio.salas!.indexOf(p)] : chao[p]
+    if (!e) return (
+      <div className="h-full flex items-center justify-center text-center">
+        <span className={`${G} text-[calc(var(--u)*4.2)] font-bold text-[#a1a1aa]`}>{b.nome}</span>
+      </div>
+    )
     return (
       <div className="h-full rounded-[calc(var(--u)*1.2)] border-2 border-[#3a3550] bg-[#1c1a2c] p-[calc(var(--u)*1)] flex flex-col gap-[calc(var(--u)*0.6)] min-w-0 min-h-0">
         <div className="flex items-baseline gap-[calc(var(--u)*0.8)] shrink-0">
@@ -571,7 +587,7 @@ function ConteudoAB({ seg, b, relogio, aSeguir }: { seg: Extract<Segmento, { tip
   // Corrida por código: uma coluna por código (E1…E5) com o chão em cima e a esteira embaixo,
   // texto inteiro (quebra linha, sem cortar). Quem está em cada lado vai no topo.
   // Sala com os 5 códigos: layout padrão em qualquer faixa, com ou sem texto de esteira por código
-  if (relogio && chao.length === 5) return <SalaEmVolta b={b} relogio={relogio} />
+  if (relogio && (chao.length === 5 || temSalas(b))) return <SalaEmVolta b={b} relogio={relogio} />
   if (porCodigo) {
     const grupoEsteira = aEsteira ? 'A' : 'B'
     const grupoChao = aEsteira ? 'B' : 'A'

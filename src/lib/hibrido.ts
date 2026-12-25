@@ -118,6 +118,9 @@ export interface Rodizio {
   trans_longa_seg?: number
   // Ajuste de uma troca só: índice da troca (0 = 1ª) → segundos
   trans_ajuste?: Record<string, number>
+  // Treino especial (Queima-ceia 25/12): código da sala de cada linha do chão, quando o bloco não usa
+  // os 5 na ordem (ex.: [0, 1, 3, 4] = E1, E2, E4, E5). Sem isto, tudo segue o padrão E1…E5.
+  salas?: number[]
 }
 
 export interface Bloco {
@@ -188,6 +191,9 @@ export function etapasPorRound(b: Bloco) {
   return Math.max(1, ordemCircuito(b).length)
 }
 
+/** Bloco com códigos próprios da sala (treino especial)? */
+export const temSalas = (b?: Bloco | null) => !!b?.rodizio?.salas?.length
+
 // Tempo da troca k do bloco (0 = 1ª troca, depois da 1ª etapa).
 export function transicaoDe(b: Bloco, k: number) {
   const aj = b.rodizio?.trans_ajuste?.[String(k)]
@@ -219,6 +225,7 @@ function transicoesSalvar(b: Bloco): Partial<Rodizio> {
     out.trans_longa_seg = r.trans_longa_seg
   }
   if (r.trans_ajuste && Object.keys(r.trans_ajuste).length) out.trans_ajuste = r.trans_ajuste
+  if (r.salas?.length) out.salas = r.salas
   return out
 }
 
@@ -381,13 +388,13 @@ export function inconsistencias(t: Treino): string[] {
     if (b.formato === 'grupos_ab') {
       // Pessoas por estação não se cobra: o treino é montado para a Faixa 3 e cada estação é em dupla ou sozinho
       const chao = estacoesChao(b)
-      if (chao.length !== SALA_CHAO.length) {
+      if (!temSalas(b) && chao.length !== SALA_CHAO.length) {
         out.push(`${nome}: o chão tem ${chao.length} ${chao.length === 1 ? 'estação' : 'estações'}; a sala tem ${SALA_CHAO.length} (E1 a E5), uma para cada par de esteiras.`)
       }
       if (chao.some(e => e.esteira.trim())) {
         chao.forEach((e, p) => { if (!e.esteira.trim()) out.push(`${nome}: falta dizer o que se faz na esteira ${codChao(p)}.`) })
       }
-      foraDaSala(chao).forEach(x => out.push(`${nome}: ${x.sala.cod} na sala é ${x.sala.nome}, mas a linha ${x.p + 1} do chão está como ${nomeEstacao(x.e)}.`))
+      if (!temSalas(b)) foraDaSala(chao).forEach(x => out.push(`${nome}: ${x.sala.cod} na sala é ${x.sala.nome}, mas a linha ${x.p + 1} do chão está como ${nomeEstacao(x.e)}.`))
       if (rodizioChaoLigado(b) && chao.length > 1 && b.rounds % chao.length !== 0) {
         out.push(`${nome}: ${b.rounds} ${b.rounds === 1 ? 'round' : 'rounds'} para ${chao.length} estações no chão, nem todos passam pelas mesmas estações.`)
       }
