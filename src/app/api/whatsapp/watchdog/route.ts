@@ -12,6 +12,12 @@ import { createServiceSupabase } from '@/lib/whatsapp/consultas'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
+// RECESSO — vigia DESLIGADO temporariamente (Ricardo, 26/12/2026): no recesso o WhatsApp fica em
+// baixa demanda e o alerta "sem receber há X min" dispararia e-mail todo dia à toa. O cron continua
+// chamando, mas a checagem não faz nada e não manda e-mail. Pra RELIGAR depois do recesso, troque
+// pra false (ou apague este bloco). A env WHATSAPP_WATCHDOG_ATIVO='false' também desliga.
+const RECESSO_DESLIGADO = true
+
 const CRON_SECRET = process.env.CRON_SECRET || ''
 const REMETENTE = 'Just Club & CT <nao-responda@justct.com.br>'
 // Pra onde vai o alerta. Configurável por env; default = e-mail do Ricardo.
@@ -30,6 +36,9 @@ function horaEmSaoPaulo(): number {
 }
 
 async function checar() {
+  if (RECESSO_DESLIGADO || process.env.WHATSAPP_WATCHDOG_ATIVO === 'false') {
+    return { ok: true, detalhe: 'vigia desligado temporariamente (recesso)' }
+  }
   // createServiceSupabase() usa fetch cache:'no-store' — SEM isso o Next.js cacheava
   // a leitura e o vigia lia um "último inbound" velho (falso "parado" + spam).
   const supabase = createServiceSupabase()
